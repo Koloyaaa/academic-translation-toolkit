@@ -167,8 +167,7 @@ class _MarkdownBlockParser(HTMLParser):
             self._row.append(self._clean("".join(self._cell)))
             self._cell = None
         elif tag == "tr" and self._table_rows is not None and self._row is not None:
-            if any(cell for cell in self._row):
-                self._table_rows.append(self._row)
+            self._table_rows.append(self._row)
             self._row = None
         elif tag == "table" and self._table_rows is not None:
             if self._table_rows:
@@ -475,7 +474,13 @@ def _add_table_slides(prs: Presentation, title: str, rows: list[list[str]]) -> N
         return
     max_cell_chars = max((len(cell) for row in rows for cell in row), default=0)
     def add_fallback_slides() -> None:
-        fallback = [Block(kind="bullet", text=" | ".join(cell for cell in row if cell)) for row in rows if any(row)]
+        fallback: list[Block] = []
+        for row in rows:
+            text = " | ".join(cell for cell in row if cell)
+            if text:
+                fallback.append(Block(kind="bullet", text=text))
+            else:
+                fallback.append(Block(kind="paragraph", text="\u00a0"))
         page: list[Block] = []
         page_lines = 0
         page_number = 0
