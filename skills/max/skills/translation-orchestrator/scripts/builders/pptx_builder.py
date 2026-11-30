@@ -220,32 +220,30 @@ def _estimated_lines(text: str, width_inches: float = 11.7, font_size: int = BOD
 
 
 def _split_long_text(text: str, limit: int = MAX_TEXT_CHARS) -> list[str]:
+    """Split into contiguous chunks without changing source characters."""
     if len(text) <= limit:
         return [text]
-    sentences = re.split(r"(?<=[。！？；.!?;])\s*", text)
     pieces: list[str] = []
-    current = ""
-    for sentence in sentences:
-        if not sentence:
-            continue
-        while len(sentence) > limit:
-            cut = limit
-            boundary = max(sentence.rfind(" ", 0, limit), sentence.rfind("，", 0, limit), sentence.rfind(",", 0, limit))
-            if boundary > limit // 2:
-                cut = boundary + 1
-            if current:
-                pieces.append(current)
-                current = ""
-            pieces.append(sentence[:cut].strip())
-            sentence = sentence[cut:].strip()
-        if current and len(current) + len(sentence) + 1 > limit:
-            pieces.append(current)
-            current = sentence
+    start = 0
+    while start < len(text):
+        end = min(start + limit, len(text))
+        if end == len(text):
+            pieces.append(text[start:end])
+            break
+
+        chunk = text[start:end]
+        sentence_breaks = list(re.finditer(r"(?<=[。！？；.!?;])\s+", chunk))
+        if sentence_breaks:
+            cut = sentence_breaks[-1].end()
         else:
-            current = f"{current} {sentence}".strip()
-    if current:
-        pieces.append(current)
-    return pieces or [text]
+            whitespace_breaks = list(re.finditer(r"\s+", chunk))
+            cut = whitespace_breaks[-1].end() if whitespace_breaks else len(chunk)
+
+        pieces.append(text[start : start + cut])
+        start += cut
+    if "".join(pieces) != text:
+        raise RuntimeError("Long-text pagination changed source characters")
+    return pieces
 
 
 def _set_background(slide, color: RGBColor) -> None:
