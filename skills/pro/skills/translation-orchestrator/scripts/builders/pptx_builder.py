@@ -485,8 +485,13 @@ def _add_table_slides(prs: Presentation, title: str, rows: list[list[str]]) -> N
         page_lines = 0
         page_number = 0
         for row in fallback:
-            for text in _split_long_text(row.text):
-                piece = Block(kind="bullet", text=text)
+            for chunk_index, text in enumerate(_split_long_text(row.text)):
+                piece = Block(
+                    kind=row.kind,
+                    text=text,
+                    ordered=row.ordered,
+                    marker=row.marker if chunk_index == 0 else "",
+                )
                 lines = _estimated_lines(text, 11.45)
                 if page and (len(page) >= MAX_BODY_ITEMS or page_lines + lines > MAX_BODY_LINES):
                     page_title = title if page_number == 0 else f"{title}（表格续）"
