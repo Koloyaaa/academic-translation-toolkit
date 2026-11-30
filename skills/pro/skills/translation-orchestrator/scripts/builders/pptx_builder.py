@@ -81,7 +81,8 @@ class _MarkdownBlockParser(HTMLParser):
         if self._kind is None:
             self._buffer.clear()
             return
-        text = self._clean("".join(self._buffer))
+        raw_text = "".join(self._buffer)
+        text = raw_text if self._kind == "code" else self._clean(raw_text)
         if text:
             kind = self._kind
             if kind == "paragraph" and source_marker_label(text):
@@ -175,10 +176,13 @@ class _MarkdownBlockParser(HTMLParser):
             self._table_rows = None
         elif tag == "a" and self._link_stack:
             href = self._link_stack.pop()
-            if href and self._kind is not None:
-                visible = self._clean("".join(self._buffer))
+            target = self._cell
+            if target is None and self._kind is not None:
+                target = self._buffer
+            if href and target is not None:
+                visible = self._clean("".join(target))
                 if href not in visible:
-                    self._buffer.append(f" ({href})")
+                    target.append(f" ({href})")
 
     def handle_data(self, data: str) -> None:
         if self._cell is not None:
