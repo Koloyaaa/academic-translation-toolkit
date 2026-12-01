@@ -232,7 +232,7 @@ def _split_long_text(text: str, limit: int = MAX_TEXT_CHARS) -> list[str]:
             break
 
         chunk = text[start:end]
-        sentence_breaks = list(re.finditer(r"(?<=[。！？；.!?;])\s+", chunk))
+        sentence_breaks = list(re.finditer(r"[。！？；.!?;]\s*", chunk))
         if sentence_breaks:
             cut = sentence_breaks[-1].end()
         else:
