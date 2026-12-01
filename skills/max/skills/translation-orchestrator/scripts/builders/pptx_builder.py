@@ -143,8 +143,21 @@ class _MarkdownBlockParser(HTMLParser):
         elif tag in {"th", "td"} and self._row is not None:
             self._cell = []
         elif tag == "img":
+            resume_kind = self._kind
+            resume_level = self._level
+            resume_ordered = self._ordered
+            resume_marker = self._marker
+            buffered_text = "".join(self._buffer)
+            has_prior_text = bool(buffered_text if resume_kind == "code" else self._clean(buffered_text))
             self._flush_text()
             self.blocks.append(Block(kind="image", src=(attrs_map.get("src") or "").strip(), alt=(attrs_map.get("alt") or "").strip()))
+            if resume_kind is not None:
+                self._start_text(
+                    resume_kind,
+                    resume_level,
+                    resume_ordered,
+                    marker=resume_marker if not has_prior_text else "",
+                )
         elif tag == "a":
             self._link_stack.append((attrs_map.get("href") or "").strip())
         elif tag == "br" and self._kind is not None:
