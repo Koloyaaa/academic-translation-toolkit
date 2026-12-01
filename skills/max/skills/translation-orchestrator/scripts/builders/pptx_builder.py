@@ -473,12 +473,13 @@ def _add_table_slides(prs: Presentation, title: str, rows: list[list[str]]) -> N
     if columns == 0:
         return
     max_cell_chars = max((len(cell) for row in rows for cell in row), default=0)
+    normalized_rows = [row + [""] * (columns - len(row)) for row in rows]
+
     def add_fallback_slides() -> None:
         fallback: list[Block] = []
-        for row in rows:
-            text = " | ".join(cell for cell in row if cell)
-            if text:
-                fallback.append(Block(kind="bullet", text=text))
+        for row in normalized_rows:
+            if any(row):
+                fallback.append(Block(kind="bullet", text=" | ".join(row)))
             else:
                 fallback.append(Block(kind="paragraph", text="\u00a0"))
         page: list[Block] = []
@@ -508,7 +509,6 @@ def _add_table_slides(prs: Presentation, title: str, rows: list[list[str]]) -> N
     if columns > 6 or max_cell_chars > 180:
         add_fallback_slides()
         return
-    normalized_rows = [row + [""] * (columns - len(row)) for row in rows]
     header = normalized_rows[0]
     body = normalized_rows[1:]
     font_size = 12 if columns >= 4 or max_cell_chars > 60 else 14
