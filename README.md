@@ -4,7 +4,7 @@
 
 [中文](README.md) | [English](README.en.md)
 
-**Babel 本机网页助手**：想通过网页连接自己的模型、管理学习对话或翻译讲义，可查看 [Babel 使用说明](babel/README.md)。
+**Babel V0 Demo**：本机网页助手现供功能前瞻和用户试用。想连接自己的模型、管理学习对话或翻译讲义，可查看 [Babel 使用说明](babel/README.md)。
 
 本项目将英语、法语等外文讲义整理成中文学案，支持术语标注、公式、表格、注释和章末测验；Pro 和 Max 另可导出可编辑 PPTX。你可以根据材料和检查需求，选择 Lite、Plus、Pro 或 Max 档位，安装对应的 Agent Skills。
 

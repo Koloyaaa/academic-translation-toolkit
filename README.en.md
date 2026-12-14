@@ -153,7 +153,7 @@ The project's release history is available on [GitHub Releases](https://github.c
     <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=koloyaaa/academic-translation-toolkit&type=date&legend=top-left" />
   </picture>
 </a>
-# Babel local web assistant
+# Babel V0 Demo
 
-[Babel](babel/README.md) provides a local web interface for model connections, learning conversations, and lecture translation. Its documentation is currently in Chinese.
+[Babel V0 Demo](babel/README.md) is a preview available for users to try. It provides a local web interface for model connections, learning conversations, and lecture translation. Its documentation is currently in Chinese.
 
