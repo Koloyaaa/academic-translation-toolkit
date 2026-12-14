@@ -1,8 +1,9 @@
 # 更新记录
 
-## Babel V0 Demo（2026-12-14）
+## V4.2.0（2026-12-14）
 
-- 新增供前瞻和试用的 [Babel 本机网页助手](babel/README.md)，支持连接模型、学习对话和选择 Skill 档位翻译讲义。
+- 新增供前瞻和试用的 [Babel V0 Demo 本机网页助手](babel/README.md)，支持连接模型、学习对话和选择 Skill 档位翻译讲义。
+- 本版本同时提供四档 Skill、Prompt 模板和 Babel 试用包。
 
 ## V4.1.5（2026-12-05）
 

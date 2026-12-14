@@ -26,7 +26,7 @@ Agent 会自动读取同级 Skill 仓库中选择档位对应的资源：
 
 ## 第一次使用
 
-下载 [Babel Windows 安装包](https://github.com/Koloyaaa/academic-translation-toolkit/releases/download/babel-2026.12.14/babel-windows-source-2026.12.14.zip)并解压。该压缩包包含源码、安装脚本和所需 Skill；安装依赖时需要联网。
+下载 [Babel Windows 安装包](https://github.com/Koloyaaa/academic-translation-toolkit/releases/download/v4.2.0/babel-v0-demo-windows.zip)并解压。该压缩包包含源码、安装脚本和所需 Skill；安装依赖时需要联网。
 
 1. 安装 Python 3.10 或更高版本。
 2. 在 PowerShell 中运行 `install.ps1` 安装文档处理依赖。若系统限制脚本运行，可在当前窗口执行 `Set-ExecutionPolicy -Scope Process Bypass` 后再运行。
