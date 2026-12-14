@@ -1,12 +1,44 @@
-# Academic Translation Skills：外文讲义翻译
+# Academic Translation Toolkit：外文资料学习与翻译
 
-**版本：V4.1.5**
+**Skill 版本：V4.1.5 · Babel：V0 Demo**
 
 [中文](README.md) | [English](README.en.md)
 
-**Babel V0 Demo**：本机网页助手现供功能前瞻和用户试用。想连接自己的模型、管理学习对话或翻译讲义，可查看 [Babel 使用说明](babel/README.md)。
+本项目帮助你学习和翻译英语、法语等外文资料。你可以使用本机网页助手 Babel，也可以将翻译 Skill 安装到支持 Agent Skills 的工具中，配合 Prompt 模板使用。
 
-本项目将英语、法语等外文讲义整理成中文学案，支持术语标注、公式、表格、注释和章末测验；Pro 和 Max 另可导出可编辑 PPTX。你可以根据材料和检查需求，选择 Lite、Plus、Pro 或 Max 档位，安装对应的 Agent Skills。
+## 目录
+
+- [选择使用方式](#选择使用方式)
+- [Babel V0 Demo：本机网页助手](#babel-v0-demo本机网页助手)
+- [Skill 五分钟上手](#五分钟上手)
+- [效果预览](#效果预览)
+- [选择 Skill 档位](#选择档位) · [四档功能对比](#四档功能对比)
+- [安装 Skill](#安装) · [工作流](#工作流)
+- [输出与数据](#输出与数据) · [项目文档](#项目文档) · [项目结构](#项目结构)
+
+## 选择使用方式
+
+| 入口 | 适合做什么 | 从哪里开始 |
+| --- | --- | --- |
+| **Babel V0 Demo** | 在本机网页连接自己的模型，聊天学习、管理对话和翻译讲义 | [下载试用包](https://github.com/Koloyaaa/academic-translation-toolkit/releases/tag/babel-2026.12.14) · [使用说明](babel/README.md) |
+| **Agent Skills** | 在支持 Skills 的 AI 工具中按档位处理外文讲义 | [选择档位](#选择档位) · [安装](#安装) |
+| **Prompt 库** | 用现成模板描述预习、双语对照或复习需求 | [浏览 Prompt](prompts/README.md) |
+
+## Babel V0 Demo：本机网页助手
+
+**Babel V0 Demo 供功能前瞻和用户试用。** 它将学习对话和讲义翻译放在同一个本机网页中，使用你自己提供的模型接口；功能和使用体验仍在完善中。
+
+在「学习内容」中，你可以提问、添加文件、选择普通或概念阶梯模式，调整思考强度和回答详度。对话支持保存、搜索、分类、重命名和删除；消息可以复制、修改、撤回或重新生成。长期学习记忆可在设置中编辑，并自行选择是否跨对话使用。支持 DeepSeek Web Tools 的模型还可以开启联网搜索。
+
+在「讲义翻译」中，可选择 Lite、Plus、Pro 或 Max，上传文件或粘贴原文，设置译文布局、注释、术语和测验等选项。支持的输入与输出格式随档位变化，详见 [Babel 使用说明](babel/README.md#支持范围)。
+
+**Windows 试用步骤：**
+
+1. 下载 [Babel V0 Demo 安装包](https://github.com/Koloyaaa/academic-translation-toolkit/releases/download/babel-2026.12.14/babel-windows-source-2026.12.14.zip)，解压后进入 `babel` 文件夹。
+2. 安装 Python 3.10 或更高版本，在 PowerShell 中运行 `./install.ps1` 安装依赖，再运行 `./run.ps1`。
+3. 在浏览器打开 `http://127.0.0.1:8765`，填写模型服务商、模型名称和接口信息后开始使用。
+
+Babel 前端在浏览器中显示，模型请求和文件处理由本机 Python 服务完成；GitHub Pages 上的[示例学案](https://koloyaaa.github.io/academic-translation-toolkit/)是生成结果展示。Babel 本机版目前不具备 Skill 宿主的多 Agent 编排、独立语义审计或逐页视觉检查能力。密钥、对话保存方式和支持范围见 [Babel 文档](babel/README.md)。
 
 项目已收录于 [VoltAgent](https://github.com/VoltAgent) 的 [awesome-agent-skills](https://github.com/VoltAgent/awesome-agent-skills)、[heilcheng](https://github.com/heilcheng) 的 [awesome-agent-skills](https://github.com/heilcheng/awesome-agent-skills)、[StudentSuite](https://github.com/StudentSuite) 的 [awesome-skills-plugins-for-students](https://github.com/StudentSuite/awesome-skills-plugins-for-students)，以及 [yzfly](https://github.com/yzfly) 的 [awesome-skills-zh](https://github.com/yzfly/awesome-skills-zh)。
 
@@ -168,6 +200,7 @@ Pro 和 Max 支持 PDF、PPTX、DOCX、TXT 和纯文本。处理 PDF/PPTX 时，
 ```text
 .
 ├── skills/             Lite、Plus、Pro、Max 独立套件
+├── babel/              Babel V0 Demo 本机网页助手
 ├── prompts/           用户提示词模板
 ├── tests/             测试和提示词注入用例
 ├── docs/              在线示例（GitHub Pages）

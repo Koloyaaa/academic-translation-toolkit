@@ -2,6 +2,12 @@
 
 **Version: V4.1.5** · [中文](README.md) | English
 
+## Babel V0 Demo
+
+[Babel V0 Demo](babel/README.md) is a local web assistant available for preview and trial. Connect your own compatible model to study in chat, organize conversations and memory, or translate lecture materials with a choice of four Skill tiers. It needs a local Python service; GitHub Pages hosts the sample lesson, not the application.
+
+[Download the Windows trial package](https://github.com/Koloyaaa/academic-translation-toolkit/releases/download/babel-2026.12.14/babel-windows-source-2026.12.14.zip) · [Babel instructions](babel/README.md) (Chinese) · [Skill quick start](#quick-start) · [Prompt library](prompts/README.md)
+
 This project turns English, French, and other foreign-language course materials into Chinese study notes. It preserves course structure, terminology, formulas, examples, and exercises, and can produce HTML, DOCX, or Markdown. Pro and Max can also produce editable PPTX decks. The [Chinese README](README.md) is authoritative if the two versions differ.
 
 The project appears in [VoltAgent's awesome-agent-skills](https://github.com/VoltAgent/awesome-agent-skills), [heilcheng's awesome-agent-skills](https://github.com/heilcheng/awesome-agent-skills), [StudentSuite's awesome-skills-plugins-for-students](https://github.com/StudentSuite/awesome-skills-plugins-for-students), and [yzfly's awesome-skills-zh](https://github.com/yzfly/awesome-skills-zh).
@@ -130,6 +136,7 @@ The repository also includes [synthetic prompt-injection cases](tests/prompt_inj
 ## Repository layout
 
 ```text
+babel/       Babel V0 Demo local web assistant
 skills/       Independent Lite, Plus, Pro, and Max packages
 prompts/     User prompt templates
 tests/       Project tests and synthetic prompt-injection cases
@@ -153,7 +160,4 @@ The project's release history is available on [GitHub Releases](https://github.c
     <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=koloyaaa/academic-translation-toolkit&type=date&legend=top-left" />
   </picture>
 </a>
-# Babel V0 Demo
-
-[Babel V0 Demo](babel/README.md) is a preview available for users to try. It provides a local web interface for model connections, learning conversations, and lecture translation. Its documentation is currently in Chinese.
 
