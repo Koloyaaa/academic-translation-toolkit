@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f8f9fa">
+    <meta name="description" content="Babel 外语资料翻译助手：连接自己的模型，整理学习内容、翻译外语资料并导出学习成果。">
+    <title>Babel · 外语资料翻译助手</title>
+    <link rel="icon" href="./brand-icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="./app.css?v=6">
+    <script src="./vendor/katex/katex.min.js" defer></script>
+    <script src="./vendor/katex/contrib/auto-render.min.js" defer></script>
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-frame" id="app-frame" hidden>
+      <aside class="sidebar" aria-label="主菜单">
+        <a class="brand" href="./" aria-label="Babel">
+          <span class="brand-mark" aria-hidden="true"><img src="./brand-icon.svg" alt=""></span>
+          <span class="brand-name">Babel</span>
+        </a>
+
+        <nav class="primary-nav" aria-label="工作区">
+          <button class="nav-item is-active" id="nav-chat" type="button" aria-current="page">
+            <span class="nav-icon icon-chat" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5.5 3v-3H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z"/><path d="M7.5 10h9M7.5 13.5h6"/></svg></span><span>学习内容</span>
+          </button>
+          <button class="nav-item" id="nav-translate" type="button">
+            <span class="nav-icon icon-book" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 5.5c2.8-.7 5.4-.2 8 1.4v12c-2.6-1.6-5.2-2.1-8-1.4v-12Z"/><path d="M20 5.5c-2.8-.7-5.4-.2-8 1.4v12c2.6-1.6 5.2-2.1 8-1.4v-12Z"/></svg></span><span>讲义翻译</span>
+          </button>
+        </nav>
+
+        <section class="conversation-history" aria-labelledby="conversation-history-title">
+          <div class="history-heading">
+            <h2 id="conversation-history-title">对话</h2>
+            <div class="history-heading-actions">
+            <button class="history-new-button" id="new-folder-button" type="button" aria-label="新建分类" title="新建分类">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 7.5h7l2 2h8v9.2a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8V7.5Z"/><path d="M12 12v5M9.5 14.5h5"/></svg>
+            </button>
+            <button class="history-new-button" id="new-conversation-button" type="button" aria-label="新建对话" title="新建对话">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+            </div>
+          </div>
+          <label class="conversation-search" for="conversation-search-input">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4 4"/></svg>
+            <input id="conversation-search-input" type="search" autocomplete="off" placeholder="搜索对话" aria-label="搜索对话标题、提问和回答">
+          </label>
+          <div class="conversation-list" id="conversation-list"></div>
+          <button class="history-all-button" id="all-conversations-button" type="button">全部对话 <span id="conversation-count">0</span></button>
+          <p class="history-storage-note" id="history-storage-note">对话保存在本机浏览器</p>
+        </section>
+
+        <div class="sidebar-bottom">
+          <button class="account-button" id="open-settings" type="button">
+            <span class="account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 19c.8-3 3-4.6 6.5-4.6s5.7 1.6 6.5 4.6"/></svg></span>
+            <span class="account-copy"><strong id="account-provider">尚未连接</strong><small id="account-model">连接你的模型</small></span>
+            <span class="account-edit" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg></span>
+          </button>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <header class="workspace-header">
+          <div class="workspace-heading">
+            <button class="sidebar-toggle" id="toggle-sidebar" type="button" aria-label="收起侧栏" title="收起侧栏" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5h16v13H4zM9 5.5v13"/><path d="m6.5 9 1.5 1.5-1.5 1.5"/></svg>
+            </button>
+            <h1 id="workspace-title">学习内容</h1>
+          </div>
+          <div class="connection-state" id="connection-state">
+            <span class="status-dot" aria-hidden="true"></span><span>等待连接</span>
+          </div>
+        </header>
+
+        <aside class="message-outline" id="message-outline" aria-label="本次对话的消息快捷路径" hidden>
+          <nav class="outline-list" id="outline-list" aria-label="跳转到对话中的每条消息"></nav>
+        </aside>
+
+        <section class="chat-view" id="chat-view" aria-label="学习内容">
+          <div class="conversation" id="conversation" aria-live="polite">
+            <div class="welcome" id="welcome-panel">
+              <h2>今天要整理什么资料？</h2>
+              <p>直接提问、讨论概念，或添加资料一起阅读和理解。</p>
+              <div class="prompt-suggestions" aria-label="示例提问">
+                <button class="suggestion" type="button" data-prompt="用高中生能理解的方式，解释一下什么是边际效用。">解释一个概念<span aria-hidden="true">↗</span></button>
+                <button class="suggestion" type="button" data-prompt="帮我为一门新课程生成一份循序渐进的学习提纲，并标出每部分的核心问题。">生成学习提纲<span aria-hidden="true">↗</span></button>
+                <button class="suggestion" type="button" data-prompt="把下面的教材内容整理成清晰的要点：">整理教材内容<span aria-hidden="true">↗</span></button>
+              </div>
+            </div>
+            <div class="message-list" id="message-list"></div>
+          </div>
+
+          <form class="composer" id="chat-form">
+            <div class="composer-toolbar">
+              <div class="learning-mode-control">
+                <span class="learning-mode-label">学习方式</span>
+                <div class="mode-switch" role="group" aria-label="学习方式">
+                  <button class="mode-button is-active" type="button" data-learning-mode="normal" aria-pressed="true">普通</button>
+                  <button class="mode-button" type="button" data-learning-mode="concept_path" aria-pressed="false">概念阶梯</button>
+                </div>
+                <span class="mode-hint" id="learning-mode-hint">适用于大部分问题</span>
+                <input id="learning-mode" type="hidden" value="normal">
+              </div>
+              <label class="effort-control" title="DeepSeek 使用模型原生强度设置；其他服务商按所选深度调整回答要求">
+                <span class="effort-label">思考强度</span>
+                <input id="thinking-effort" type="range" min="0" max="3" step="1" value="2" aria-label="思考强度" aria-valuetext="标准">
+                <output id="thinking-effort-value" for="thinking-effort">标准</output>
+              </label>
+              <label class="detail-control" title="控制回答展开的程度，与模型思考强度分别设置">
+                <span class="detail-label">回答详细度</span>
+                <input id="answer-detail" type="range" min="0" max="3" step="1" value="2" aria-label="回答详细度" aria-valuetext="详细">
+                <output id="answer-detail-value" for="answer-detail">详细</output>
+              </label>
+            </div>
+            <div class="editing-indicator" id="editing-indicator" hidden>
+              <span id="editing-indicator-label">正在修改这条消息</span>
+              <button class="remove-edited-attachment" id="remove-edited-attachment" type="button" hidden>移除原附件</button>
+              <button class="cancel-edit-button" id="cancel-edit-button" type="button">取消</button>
+            </div>
+            <div class="chat-attachment" id="chat-attachment" hidden>
+              <span class="attachment-name" id="chat-attachment-name"></span>
+              <button type="button" class="attachment-remove" id="remove-chat-attachment" aria-label="移除附件" title="移除附件">×</button>
+            </div>
+            <label class="visually-hidden" for="chat-input">输入你的问题</label>
+            <textarea id="chat-input" rows="1" maxlength="20000" placeholder="输入问题，或添加文件后一起讨论…"></textarea>
+            <div class="composer-footer">
+              <div class="composer-tools">
+                <input id="chat-file-input" class="visually-hidden" type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
+                <button class="attach-button" id="attach-file-button" type="button" aria-label="添加 PDF、DOCX 或 TXT 文件" title="添加文件（PDF、DOCX、TXT；最大 25 MB）">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8.5 12.5 6.7-6.7a3.2 3.2 0 0 1 4.5 4.5l-8.9 8.9a5 5 0 0 1-7.1-7.1l8.5-8.5"/><path d="m7.8 14.8 8.5-8.5"/></svg>
+                  <span>添加文件</span>
+                </button>
+                <button class="search-toggle" id="web-search-toggle" type="button" role="switch" aria-checked="false" aria-label="联网搜索" aria-describedby="search-requirement" disabled title="联网搜索仅支持 DeepSeek 服务">
+                  <span class="search-switch-track" aria-hidden="true"><span class="search-switch-thumb"></span></span>
+                  <span>联网搜索</span>
+                  <span class="search-toggle-state" id="search-toggle-label">已关闭</span>
+                </button>
+              </div>
+              <div class="composer-actions">
+                <button class="send-button" id="send-button" type="submit" aria-label="发送消息" title="发送消息" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></svg>
+                </button>
+              </div>
+            </div>
+          </form>
+          <p class="search-requirement" id="search-requirement">联网搜索仅 DeepSeek 服务可用；模型需支持 DeepSeek Web Tools。</p>
+        </section>
+
+        <section class="translation-view" id="translation-view" aria-label="讲义翻译" hidden>
+          <div class="translation-intro">
+            <h2>把讲义整理成中文学习材料。</h2>
+            <p>上传原文，选择学科和输出方式，生成清晰、便于继续编辑的学习材料。</p>
+          </div>
+
+          <form id="generator-form" novalidate>
+            <div class="translation-grid">
+              <section class="translation-panel source-panel" aria-labelledby="source-heading">
+                <div class="panel-heading">
+                  <div><h3 id="source-heading">添加讲义</h3><p id="source-type-help">PDF、DOCX、TXT，或直接粘贴文字</p></div>
+                  <div class="mode-switch" role="group" aria-label="选择讲义输入方式">
+                    <button type="button" class="mode-button is-active" id="mode-file" aria-pressed="true">上传文件</button>
+                    <button type="button" class="mode-button" id="mode-text" aria-pressed="false">粘贴文字</button>
+                  </div>
+                </div>
+                <div id="file-mode" class="source-mode">
+                  <label class="drop-zone" id="drop-zone" for="source-file">
+                    <span class="upload-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4.5 14.5v4h15v-4"/></svg></span>
+                    <span class="drop-title">选择文件，或拖到这里</span>
+                    <span class="drop-detail">单个文件不超过 25 MB</span>
+                    <span class="file-button">浏览文件</span>
+                  </label>
+                  <input id="source-file" class="visually-hidden" type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
+                  <div id="file-summary" class="file-summary" hidden></div>
+                </div>
+                <div id="text-mode" class="source-mode" hidden>
+                  <label class="field-label" for="source-text">讲义原文</label>
+                  <textarea id="source-text" rows="10" maxlength="500000" placeholder="在这里粘贴外文讲义。段落、标题和公式会尽量保留。"></textarea>
+                  <div class="text-meta"><span>最多 50 万字</span><span id="character-count">0 字</span></div>
+                </div>
+              </section>
+
+              <section class="translation-panel options-panel" aria-labelledby="options-heading">
+                <div class="panel-heading"><h3 id="options-heading">生成设置</h3></div>
+                <div class="option-grid">
+                  <div class="field"><label class="field-label" for="skill-tier">Skill 档位</label>
+                    <select id="skill-tier" required><option value="lite" selected>Lite · 轻量翻译</option><option value="plus">Plus · 可选挖空补全</option><option value="pro">Pro · 支持 PPTX 文字</option><option value="max">Max · 完整规则（本机简化执行）</option></select>
+                    <p class="field-help" id="tier-description">适合 PDF、DOCX、TXT；轻量文件检查，不提供独立语义审计。</p>
+                  </div>
+                  <div class="field"><label class="field-label" for="discipline">学科</label>
+                    <select id="discipline" required>
+                      <option value="" selected disabled>选择学科词库</option>
+                      <option value="Engineering">工程</option><option value="Economics">经济学</option>
+                      <option value="Science">理科</option><option value="Agriculture">农业</option>
+                      <option value="Social_Sciences">社会科学</option><option value="Literature_Arts">文学与艺术</option>
+                      <option value="Medicine">医学</option>
+                    </select>
+                  </div>
+                  <div class="field"><label class="field-label" for="layout">展示布局</label>
+                    <select id="layout" required>
+                      <option value="translation_only">仅译文</option><option value="translation_first">译文在前，原文随后</option>
+                      <option value="source_first">原文在前，译文随后</option><option value="concept_highlight" selected>术语标注原文</option>
+                    </select>
+                  </div>
+                  <div class="field"><label class="field-label" for="comments">中文注释</label>
+                    <select id="comments" required><option>无注释</option><option>轻度注释</option><option selected>高中生视角</option><option>重度注释</option></select>
+                  </div>
+                  <div class="field"><label class="field-label" for="term-strategy">术语策略</label>
+                    <select id="term-strategy" required><option value="wikidata" selected>Wikidata 候选辅助核对</option><option value="ai_auto">只由模型结合语境识别</option></select>
+                    <p class="field-help">会增加一次模型请求，并仅将最多 10 个术语短语发送到 Wikidata，不会发送整份讲义。</p>
+                  </div>
+                </div>
+                <fieldset class="format-fieldset"><legend class="field-label">生成文件</legend>
+                  <div class="choice-row">
+                    <label class="check-choice"><input type="checkbox" name="format" value="html" checked><span>HTML 网页</span></label>
+                    <label class="check-choice"><input type="checkbox" name="format" value="docx" checked><span>Word 文档</span></label>
+                    <label class="check-choice"><input type="checkbox" name="format" value="md"><span>Markdown</span></label>
+                    <label class="check-choice" id="pptx-format-option" hidden><input type="checkbox" name="format" value="pptx"><span>可编辑 PPTX</span></label>
+                  </div>
+                </fieldset>
+                <fieldset class="format-fieldset quiz-fieldset"><legend class="field-label">章末测验</legend>
+                  <div class="choice-row">
+                    <label class="check-choice"><input type="checkbox" name="quiz-level" value="basic"><span>基础</span></label>
+                    <label class="check-choice"><input type="checkbox" name="quiz-level" value="mid"><span>中档</span></label>
+                    <label class="check-choice"><input type="checkbox" name="quiz-level" value="high"><span>高难</span></label>
+                  </div>
+                  <div class="field quiz-language-field"><label class="field-label" for="quiz-language">测验语言</label>
+                    <select id="quiz-language"><option value="zh" selected>中文</option><option value="source">学案所属语言</option><option value="bilingual">双语</option></select>
+                  </div>
+                  <p class="field-help">测验只依据讲义内容生成；会增加模型用量。</p>
+                </fieldset>
+                <div class="extra-options">
+                  <label class="toggle-choice"><input id="show-table" type="checkbox" checked><span class="toggle-copy"><strong>生成重要术语概念表</strong><small>在译稿末尾汇总术语与简短解释</small></span></label>
+                  <label class="toggle-choice include-images-option"><input id="include-images" type="checkbox"><span class="toggle-copy"><strong>附上 PDF 内嵌图片</strong><small>沿用旧版提取方式；不会进行逐页视觉审查</small></span></label>
+                  <label class="toggle-choice handout-option" id="handout-completion-option" hidden><input id="complete-handout" type="checkbox"><span class="toggle-copy"><strong>补全讲义中的明确挖空</strong><small>依据不足时保留空格并标注“待老师确认”</small></span></label>
+                </div>
+                <p class="field-help">讲义选项仅保存在此浏览器，不会把讲义原文存入偏好。</p>
+                <p class="field-help skill-boundary-note">本机版不执行多 Agent 编排或独立语义审计；Pro/Max 的 PDF、PPTX 只提取文字，不做逐页视觉审查。</p>
+              </section>
+            </div>
+            <div class="translation-submit">
+              <p>生成文件保存在本机，并可在下方下载。</p>
+              <button class="primary-button" id="generate-button" type="submit"><span class="button-label">生成学习材料</span><span aria-hidden="true">→</span></button>
+            </div>
+          </form>
+
+          <section class="progress-panel" id="progress-panel" role="status" aria-live="polite" hidden>
+            <span class="progress-indicator" aria-hidden="true"></span>
+            <div><strong id="progress-title">正在准备…</strong><p id="progress-detail">请保持此页面打开。</p></div>
+          </section>
+          <section class="result-panel" id="result-panel" aria-labelledby="result-heading" hidden>
+            <div class="result-heading-row"><h3 id="result-heading">学习材料已生成</h3></div>
+            <div id="result-links" class="result-links"></div><p id="result-note" class="result-note"></p>
+          </section>
+          <div class="error-panel" id="error-panel" role="alert" hidden></div>
+        </section>
+      </main>
+
+      <dialog class="conversation-manager" id="conversation-manager" aria-labelledby="conversation-manager-title">
+        <div class="manager-heading">
+          <div><h2 id="conversation-manager-title">全部对话</h2><p>仅保存在当前浏览器中</p></div>
+          <button class="dialog-close-button" id="close-conversation-manager" type="button" aria-label="关闭">×</button>
+        </div>
+        <div class="manager-conversation-list" id="manager-conversation-list"></div>
+      </dialog>
+
+      <dialog class="rename-dialog" id="rename-conversation-dialog" aria-labelledby="rename-conversation-title">
+        <form id="rename-conversation-form" method="dialog">
+          <h2 id="rename-conversation-title">重命名对话</h2>
+          <label for="rename-conversation-input">对话名称</label>
+          <input id="rename-conversation-input" type="text" maxlength="80" autocomplete="off" required>
+          <div class="rename-actions">
+            <button class="secondary-button" id="cancel-rename-conversation" type="button">取消</button>
+            <button class="primary-button" type="submit">保存</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog class="folder-name-dialog" id="folder-name-dialog" aria-labelledby="folder-name-title">
+        <form id="folder-name-form">
+          <h2 id="folder-name-title">新建分类</h2>
+          <label for="folder-name-input">分类名称</label>
+          <input id="folder-name-input" type="text" maxlength="50" autocomplete="off" required>
+          <p class="folder-name-error" id="folder-name-error" role="alert" hidden></p>
+          <div class="rename-actions">
+            <button class="secondary-button" id="cancel-folder-name" type="button">取消</button>
+            <button class="primary-button" type="submit">保存</button>
+          </div>
+        </form>
+      </dialog>
+    </div>
+
+    <section class="auth-screen" id="auth-screen" aria-labelledby="connect-title">
+      <div class="auth-card">
+        <div class="auth-topline">
+          <div class="dialog-brand"><span class="brand-mark" aria-hidden="true"><img src="./brand-icon.svg" alt=""></span><span>Babel</span></div>
+          <button class="back-settings" id="cancel-settings" type="button" hidden aria-label="返回工作区" title="返回工作区"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+        </div>
+        <div class="dialog-heading"><h2 id="connect-title">连接你的模型</h2><p>填写模型信息，开始整理外语资料。</p></div>
+        <form id="config-form" novalidate>
+          <div class="field-stack">
+            <div class="field"><label class="field-label" for="provider">模型服务商</label>
+              <select id="provider" autocomplete="off" required>
+                <option value="" selected disabled>选择模型服务商</option>
+                <optgroup label="云端服务">
+                  <option value="DeepSeek">DeepSeek</option>
+                  <option value="OpenAI">OpenAI</option>
+                  <option value="Anthropic">Anthropic</option>
+                  <option value="Google Gemini">Google Gemini</option>
+                  <option value="通义千问">阿里云百炼（通义千问）</option>
+                  <option value="月之暗面（Kimi）">月之暗面（Kimi）</option>
+                  <option value="智谱 GLM">智谱 GLM</option>
+                </optgroup>
+                <optgroup label="本地模型（需在本机启动服务）">
+                  <option value="Ollama">Ollama</option>
+                  <option value="LM Studio">LM Studio</option>
+                  <option value="Local OpenAI">其他本地 OpenAI 兼容服务</option>
+                </optgroup>
+                <option value="custom">其他服务商</option>
+              </select>
+            </div>
+            <div class="field" id="custom-provider-field" hidden><label class="field-label" for="custom-provider">服务商名称</label><input id="custom-provider" type="text" maxlength="100" placeholder="填写服务商名称" autocomplete="off"></div>
+            <div class="field"><label class="field-label" for="model">模型名称</label><input id="model" type="text" maxlength="200" placeholder="填写服务商提供的模型 ID" autocomplete="off" required></div>
+            <div class="field"><label class="field-label" id="api-key-label" for="api-key">API Key</label>
+              <div class="secret-input"><input id="api-key" type="password" maxlength="4096" placeholder="粘贴你的 API Key" autocomplete="off" required><button id="toggle-key" class="text-button" type="button" aria-label="显示 API Key" aria-pressed="false">显示</button></div>
+              <p class="field-help" id="api-key-help" hidden></p>
+            </div>
+          </div>
+          <details class="advanced-settings">
+            <summary>接口设置</summary>
+            <div class="field-stack advanced-fields">
+              <div class="field"><label class="field-label" for="protocol">API 格式</label>
+                <select id="protocol"><option value="openai">OpenAI 兼容格式</option><option value="anthropic">Anthropic 兼容格式</option></select>
+              </div>
+              <div class="field"><label class="field-label" for="api-url">模型接口地址</label><input id="api-url" type="url" maxlength="500" placeholder="例如：https://api.deepseek.com" autocomplete="url" required><p class="field-help" id="api-url-help">DeepSeek 会自动填入官方地址；其他服务商请按其文档填写。</p></div>
+            </div>
+          </details>
+          <p class="search-login-note">联网搜索仅 DeepSeek 服务可用，支持 OpenAI 与 Anthropic 兼容格式；模型需支持 DeepSeek Web Tools（官方示例为 deepseek-flash）。</p>
+          <div class="memory-settings-row">
+            <span class="memory-settings-copy"><strong>长期学习记忆</strong><small id="memory-state">未设置 · 可跨对话参考</small></span>
+            <button class="secondary-button" id="open-memory-button" type="button">管理记忆</button>
+          </div>
+          <label class="remember-choice" for="remember-user"><input id="remember-user" type="checkbox"><span><strong>在本机记住登录</strong><small>保存在当前设备的浏览器中；请勿在公用设备勾选。</small></span></label>
+          <p class="privacy-note" id="connection-note">连接时会发送一条简短验证请求，可能产生少量接口用量。</p>
+          <p class="remember-status" id="remember-status" role="status" hidden></p>
+          <p class="connect-error" id="connect-error" role="alert" hidden></p>
+          <button class="primary-button connect-button" id="connect-button" type="submit"><span class="button-label">连接并进入工作区</span><span aria-hidden="true">→</span></button>
+        </form>
+      </div>
+    </section>
+    <dialog class="user-memory-dialog" id="user-memory-dialog" aria-labelledby="user-memory-title">
+      <form id="user-memory-form">
+        <div class="manager-heading">
+          <div><h2 id="user-memory-title">长期学习记忆</h2><p>把长期偏好和背景带到其他对话中。</p></div>
+          <button class="dialog-close-button" id="close-user-memory" type="button" aria-label="关闭">×</button>
+        </div>
+        <label class="memory-label" for="user-memory-text">你希望助手记住什么</label>
+        <textarea id="user-memory-text" maxlength="3000" rows="7" placeholder="例如：我在读工程专业，正在学高等数学；高中代数基础尚可，希望先讲直观概念，再做分步骤例题。"></textarea>
+        <div class="memory-footer"><span id="user-memory-count">0 / 3000</span><button class="memory-clear-button" id="clear-user-memory" type="button">清除记忆</button></div>
+        <label class="memory-enable-choice" for="use-user-memory"><input id="use-user-memory" type="checkbox"><span><strong>在“学习内容”的所有对话中参考</strong><small>开启后会随聊天发送给所选模型；讲义翻译不会使用。</small></span></label>
+        <p class="memory-privacy-note">仅保存在当前浏览器，由你编辑和控制。建议记录课程、基础和偏好，不要填写密码或 API Key；助手不会自动从聊天中推断或修改记忆。</p>
+        <p class="memory-save-status" id="memory-save-status" role="status" aria-live="polite"></p>
+        <div class="rename-actions">
+          <button class="secondary-button" id="cancel-user-memory" type="button">取消</button>
+          <button class="primary-button" type="submit">保存</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="conversation-action-menu" class="context-menu" role="menu" popover="manual"></div>
+    <div id="action-feedback" class="action-feedback" role="status" aria-live="polite"></div>
+  </body>
+</html>
