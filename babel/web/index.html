@@ -102,10 +102,11 @@
                 <span class="mode-hint" id="learning-mode-hint">适用于大部分问题</span>
                 <input id="learning-mode" type="hidden" value="normal">
               </div>
-              <label class="effort-control" title="DeepSeek 使用模型原生强度设置；其他服务商按所选深度调整回答要求">
+              <label class="effort-control" title="不同服务商支持的思考强度方式不同">
                 <span class="effort-label">思考强度</span>
-                <input id="thinking-effort" type="range" min="0" max="3" step="1" value="2" aria-label="思考强度" aria-valuetext="标准">
+                <input id="thinking-effort" type="range" min="0" max="3" step="1" value="2" aria-label="思考强度" aria-valuetext="标准" aria-describedby="thinking-effort-support">
                 <output id="thinking-effort-value" for="thinking-effort">标准</output>
+                <span class="effort-support-note" id="thinking-effort-support">选择服务商后显示强度设置方式</span>
               </label>
               <label class="detail-control" title="控制回答展开的程度，与模型思考强度分别设置">
                 <span class="detail-label">回答详细度</span>
@@ -258,8 +259,8 @@
 
       <dialog class="conversation-manager" id="conversation-manager" aria-labelledby="conversation-manager-title">
         <div class="manager-heading">
-          <div><h2 id="conversation-manager-title">全部对话</h2><p>仅保存在当前浏览器中</p></div>
-          <button class="dialog-close-button" id="close-conversation-manager" type="button" aria-label="关闭">×</button>
+          <div><h2 id="conversation-manager-title">全部对话</h2><p>仅保存在当前浏览器中；导出文件包含对话正文</p></div>
+          <div class="manager-heading-actions"><button class="secondary-button" id="export-conversations-button" type="button">导出备份</button><button class="dialog-close-button" id="close-conversation-manager" type="button" aria-label="关闭">×</button></div>
         </div>
         <div class="manager-conversation-list" id="manager-conversation-list"></div>
       </dialog>

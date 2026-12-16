@@ -238,14 +238,18 @@ button { color: inherit; }
 .effort-control { display: inline-flex; align-items: center; gap: 7px; color: #555850; font-size: 14px; white-space: nowrap; }
 .effort-control input { width: 105px; height: 20px; margin: 0; accent-color: #536783; cursor: pointer; }
 .effort-control output { min-width: 34px; color: #40566f; font-size: 13px; font-weight: 600; }
+.effort-support-note { color: #686b63; font-size: 13px; }
 .send-button { width: 35px; min-width: 35px; height: 35px; display: inline-grid; place-items: center; padding: 0; border: 1px solid var(--accent-strong); border-radius: 6px; background: var(--accent); color: white; cursor: pointer; transition: background .15s ease, opacity .15s ease; }
 .send-button:hover:not(:disabled) { background: var(--accent-strong); }
+.send-button.is-stopping { border-color: #9f3c35; background: #9f3c35; }
+.send-button.is-stopping:hover:not(:disabled) { background: #84322d; }
 .send-button:disabled { opacity: .38; cursor: default; }
 .send-button svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 .conversation-manager, .rename-dialog, .folder-name-dialog, .user-memory-dialog { width: min(540px, calc(100vw - 32px)); max-height: min(78dvh, 720px); padding: 20px; border: 1px solid #deded7; border-radius: 10px; background: var(--paper); color: var(--ink); box-shadow: 0 20px 70px rgb(30 32 26 / 18%); }
 .conversation-manager::backdrop, .rename-dialog::backdrop, .folder-name-dialog::backdrop, .user-memory-dialog::backdrop { background: rgb(35 37 31 / 28%); backdrop-filter: blur(2px); }
 .manager-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.manager-heading-actions { display: flex; align-items: center; gap: 7px; }
 .manager-heading h2, .rename-dialog h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .manager-heading p { margin: 3px 0 0; color: #686b63; font-size: 13px; }
 .dialog-close-button { width: 32px; height: 32px; flex: none; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #62655d; font-size: 23px; line-height: 1; cursor: pointer; }
