@@ -40,7 +40,13 @@
 
 Babel 前端在浏览器中显示，模型请求和文件处理由本机 Python 服务完成；GitHub Pages 上的[示例学案](https://koloyaaa.github.io/academic-translation-toolkit/)是生成结果展示。Babel 本机版目前不具备 Skill 宿主的多 Agent 编排、独立语义审计或逐页视觉检查能力。密钥、对话保存方式和支持范围见 [Babel 文档](babel/README.md)。
 
-项目已收录于 [VoltAgent](https://github.com/VoltAgent) 的 [awesome-agent-skills](https://github.com/VoltAgent/awesome-agent-skills)、[heilcheng](https://github.com/heilcheng) 的 [awesome-agent-skills](https://github.com/heilcheng/awesome-agent-skills)、[StudentSuite](https://github.com/StudentSuite) 的 [awesome-skills-plugins-for-students](https://github.com/StudentSuite/awesome-skills-plugins-for-students)，以及 [yzfly](https://github.com/yzfly) 的 [awesome-skills-zh](https://github.com/yzfly/awesome-skills-zh)。
+项目已被 **6 个 Skill 目录仓库**收录，来自 5 位维护者。
+
+- VoltAgent 的 [awesome-agent-skills](https://github.com/VoltAgent/awesome-agent-skills) 和 [claude-code-skills](https://github.com/VoltAgent/claude-code-skills)
+- [heilcheng/awesome-agent-skills](https://github.com/heilcheng/awesome-agent-skills)
+- [StudentSuite/awesome-skills-plugins-for-students](https://github.com/StudentSuite/awesome-skills-plugins-for-students)
+- [yzfly/awesome-skills-zh](https://github.com/yzfly/awesome-skills-zh)
+- [karanb192/awesome-claude-skills](https://github.com/karanb192/awesome-claude-skills)
 
 ## 五分钟上手
 
