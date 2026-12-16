@@ -1,6 +1,6 @@
 # Babel · 外语资料翻译助手
 
-**Babel V0 Demo**：当前版本供功能前瞻和用户试用，功能和使用体验仍在完善中。
+**Babel V0.0.1 Demo**：当前版本供功能前瞻和用户试用，功能和使用体验仍在完善中。
 
 面向外语学习与课程资料翻译的本机 AI 助手。
 
@@ -19,7 +19,7 @@ academic-translation-toolkit/
 Agent 会自动读取同级 Skill 仓库中选择档位对应的资源：
 
 ```text
-中外合办教材破解-skill/skills/{lite,plus,pro,max}/skills/
+academic-translation-toolkit/skills/{lite,plus,pro,max}/skills/
 ```
 
 如果 Skill 放在其他位置，可在启动前设置 `TRANSLATOR_SKILL_PATH`，指向 Skill 仓库或对应的翻译 Skill 目录。
