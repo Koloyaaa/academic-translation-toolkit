@@ -26,23 +26,25 @@ Agent 会自动读取同级 Skill 仓库中选择档位对应的资源：
 
 ## 第一次使用
 
-下载 [Babel Windows 安装包](https://github.com/Koloyaaa/academic-translation-toolkit/releases/download/v4.2.0/babel-v0-demo-windows.zip)并解压。该压缩包包含源码、安装脚本和所需 Skill；安装依赖时需要联网。
+下载并解压[最新仓库压缩包](https://github.com/Koloyaaa/academic-translation-toolkit/archive/refs/heads/main.zip)，进入其中的 `babel` 文件夹。需要 Python 3.10 或更高版本；首次启动时会联网安装组件，并创建独立环境，不会把依赖装进系统 Python。
 
 1. 安装 Python 3.10 或更高版本。
-2. 在 PowerShell 中运行 `install.ps1` 安装文档处理依赖。若系统限制脚本运行，可在当前窗口执行 `Set-ExecutionPolicy -Scope Process Bypass` 后再运行。
-3. 运行 `run.ps1`。看到本机地址后，在浏览器打开 `http://127.0.0.1:8765`。
+2. 双击 `Babel 启动.bat`。首次运行会自动创建 `.venv` 并安装组件，后续启动会直接打开 Babel。
+3. 看到本机地址后，在浏览器打开 `http://127.0.0.1:8765`。
 4. 首次打开时填写服务商、模型名称、API Key、接口格式和接口地址。连接时 Agent 会发送一条简短验证请求。
 5. 在“学习内容”里提问或整理资料；在“讲义翻译”里选择 Lite、Plus、Pro 或 Max，再上传材料或粘贴原文。
 
 登录时可选择“在本机记住登录”。勾选后，模型服务商、模型名称和 API Key 会保存在当前浏览器中，下次打开时自动尝试连接；取消勾选并重新连接后，会删除已保存的信息。请只在个人设备上使用此选项。
 
-也可以在终端运行：
+也可以在 PowerShell 中运行 `install.ps1` 安装，再用 `run.ps1` 启动；或在终端运行：
 
 ```powershell
 python app.py --port 8765
 ```
 
-停止时回到运行窗口按 `Ctrl+C`。
+停止服务时回到运行窗口按 `Ctrl+C`。思考强度对 DeepSeek 使用原生接口参数；其他服务商按所选偏好调整提示，实际效果取决于模型。生成期间点击停止可中断网页等待，但模型服务商可能仍继续处理请求并计费。
+
+对话在本机浏览器存储。浏览器空间不足时，Babel 会提示保存失败并保留当前页面中的数据；请在“全部对话”中导出 JSON 备份、删除旧记录后再刷新页面。导出文件包含对话正文，请妥善保管。
 
 ## 模型接口
 

@@ -29,6 +29,7 @@ const searchToggleLabel = document.querySelector("#search-toggle-label");
 const learningModeInput = document.querySelector("#learning-mode");
 const thinkingEffortInput = document.querySelector("#thinking-effort");
 const thinkingEffortValue = document.querySelector("#thinking-effort-value");
+const thinkingEffortSupport = document.querySelector("#thinking-effort-support");
 const answerDetailInput = document.querySelector("#answer-detail");
 const answerDetailValue = document.querySelector("#answer-detail-value");
 const learningModeButtons = Array.from(document.querySelectorAll("[data-learning-mode]"));
@@ -79,6 +80,7 @@ let activeConfig = null;
 let suggestedApiUrl = "";
 let pendingChatFile = null;
 let busy = false;
+let activeChatController = null;
 let folders = loadFolders();
 let conversations = loadConversations();
 let activeConversationId = null;
@@ -129,7 +131,7 @@ function loadConversations() {
       folderId: typeof item.folderId === "string" && folders.some((folder) => folder.id === item.folderId) ? item.folderId : null,
       createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
       updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : new Date().toISOString(),
-      turns: item.turns.filter((turn) => turn && typeof turn === "object" && typeof turn.userText === "string" && typeof turn.assistantText === "string").slice(-80).map((turn) => ({
+      turns: item.turns.filter((turn) => turn && typeof turn === "object" && typeof turn.userText === "string" && typeof turn.assistantText === "string").map((turn) => ({
         id: typeof turn.id === "string" ? turn.id : createId(),
         userText: turn.userText.slice(0, 20_000),
         modelUserContent: typeof turn.modelUserContent === "string" ? turn.modelUserContent.slice(0, 24_000) : turn.userText.slice(0, 20_000),
@@ -140,7 +142,7 @@ function loadConversations() {
         searched: Boolean(turn.searched),
         createdAt: typeof turn.createdAt === "string" ? turn.createdAt : new Date().toISOString(),
       })),
-    })).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)).slice(0, 40);
+    })).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
   } catch {
     return [];
   }
@@ -169,29 +171,31 @@ function syncUserMemoryCount() {
 
 function saveConversations() {
   const storageNote = document.querySelector("#history-storage-note");
-  const ordered = [...conversations].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)).slice(0, 40);
-  if (activeConversationId) {
-    const active = ordered.find((item) => item.id === activeConversationId);
-    if (active) active.turns = active.turns.slice(-80);
-  }
+  const ordered = [...conversations].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
   try {
-    let serialized = JSON.stringify(ordered);
-    while (serialized.length > 1_700_000 && ordered.length > 1) {
-      ordered.pop();
-      serialized = JSON.stringify(ordered);
-    }
-    if (serialized.length > 1_700_000 && ordered[0]?.turns.length > 1) {
-      ordered[0].turns = ordered[0].turns.slice(-Math.max(1, Math.floor(ordered[0].turns.length / 2)));
-      serialized = JSON.stringify(ordered);
-    }
-    if (serialized.length > 1_700_000) throw new Error("storage quota");
-    localStorage.setItem(conversationsStorageKey, serialized);
+    localStorage.setItem(conversationsStorageKey, JSON.stringify(ordered));
     conversations = ordered;
     storageNote.textContent = "对话保存在本机浏览器";
   } catch {
-    storageNote.textContent = "浏览器空间不足，对话暂未保存";
+    storageNote.textContent = "浏览器空间不足；请导出并清理旧对话";
+    showActionFeedback("本次更改暂未保存。请先导出对话，再清理旧记录。", 5000);
   }
   renderConversationLists();
+}
+
+function exportConversations() {
+  const backup = {
+    format: "babel-conversations-v1",
+    exportedAt: new Date().toISOString(),
+    conversations,
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `babel-conversations-${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+  showActionFeedback("对话备份已导出。文件包含对话正文，请妥善保管。", 3500);
 }
 
 function saveFolders() {
@@ -321,12 +325,12 @@ function renderConversationLists() {
   renderConversationCollection(managerConversationList, matching, Boolean(query));
 }
 
-function showActionFeedback(message) {
+function showActionFeedback(message, duration = 1800) {
   if (!actionFeedback) return;
   actionFeedback.textContent = message;
   actionFeedback.classList.add("is-visible");
   clearTimeout(actionFeedbackTimer);
-  actionFeedbackTimer = setTimeout(() => actionFeedback.classList.remove("is-visible"), 1800);
+  actionFeedbackTimer = setTimeout(() => actionFeedback.classList.remove("is-visible"), duration);
 }
 
 function appendContextMenuItem(label, icon, action, values = {}, danger = false) {
@@ -780,6 +784,15 @@ function syncThinkingEffortLabel() {
   thinkingEffortInput.setAttribute("aria-valuetext", label);
 }
 
+function syncThinkingEffortSupport() {
+  const provider = activeConfig?.provider || selectedProviderName();
+  const nativeEffort = /deepseek/i.test(provider);
+  thinkingEffortSupport.textContent = nativeEffort ? "DeepSeek 原生设置" : "按提示调整；效果取决于模型";
+  thinkingEffortSupport.title = nativeEffort
+    ? "DeepSeek 接口会收到思考强度参数。"
+    : "当前服务商不会收到通用的思考强度接口参数；此选项会调整回答提示，实际效果取决于模型。";
+}
+
 function syncAnswerDetailLabel() {
   const label = answerDetailLabels[Number(answerDetailInput.value)] || "详细";
   answerDetailValue.textContent = label;
@@ -1103,6 +1116,7 @@ function setConnectionLabel(config) {
   state.classList.toggle("is-connected", Boolean(config));
   state.classList.toggle("is-error", false);
   state.lastElementChild.textContent = config ? "已连接" : "等待连接";
+  syncThinkingEffortSupport();
   webSearchToggle.disabled = !canUseWebSearch(config);
   if (!canUseWebSearch(config)) setWebSearchEnabled(false);
 }
@@ -1345,7 +1359,14 @@ function addTypingIndicator() {
 }
 
 function updateSendState() {
-  sendButton.disabled = busy || (!chatInput.value.trim() && !pendingChatFile) || !activeConfig;
+  sendButton.type = busy ? "button" : "submit";
+  sendButton.disabled = busy ? !activeChatController : (!chatInput.value.trim() && !pendingChatFile) || !activeConfig;
+  sendButton.classList.toggle("is-stopping", busy);
+  sendButton.setAttribute("aria-label", busy ? "停止生成" : "发送消息");
+  sendButton.title = busy ? "停止生成；服务商可能仍会继续处理并计费" : "发送消息";
+  sendButton.innerHTML = busy
+    ? '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></svg>';
   attachFileButton.disabled = busy;
 }
 
@@ -1409,7 +1430,7 @@ function persistActiveConversation(firstMessage) {
     activeConversationId = conversation.id;
     pendingChatFolderId = null;
   }
-  conversation.turns = conversationTurns.slice(-80);
+  conversation.turns = [...conversationTurns];
   conversation.updatedAt = now;
   if (!conversation.titleEdited && conversationTurns.length === 1) conversation.title = titleFromMessage(firstMessage);
   saveConversations();
@@ -1442,6 +1463,7 @@ async function sendChatMessage() {
   appendUserMessage({ id: turnId, userText: visibleMessage, attachmentName: retainedAttachmentName }, false);
   chatInput.value = "";
   chatInput.style.height = "auto";
+  activeChatController = new AbortController();
   busy = true;
   updateSendState();
   addTypingIndicator();
@@ -1468,11 +1490,13 @@ async function sendChatMessage() {
         data_base64: await fileToBase64(attachment),
       };
     }
+    if (activeChatController.signal.aborted) throw new DOMException("请求已停止", "AbortError");
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
       cache: "no-store",
+      signal: activeChatController.signal,
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || "请求失败，请稍后重试。");
@@ -1487,19 +1511,24 @@ async function sendChatMessage() {
       searched: Boolean(result.searched),
       createdAt: new Date().toISOString(),
     };
-    conversationTurns = [...baseTurns, turn].slice(-80);
+    conversationTurns = [...baseTurns, turn];
     if (attachment) setPendingChatFile(null);
     cancelChatEdit(false);
     renderConversation();
     persistActiveConversation(editedTurn && editedIndex === 0 ? visibleMessage : previousTurns[0]?.userText || visibleMessage);
   } catch (error) {
     renderConversation(previousTurns);
-    showChatError(error instanceof Error ? error.message : "生成失败，请重试。");
+    if (error instanceof DOMException && error.name === "AbortError") {
+      showActionFeedback("已停止等待回复。服务商可能仍继续处理并计费。", 5000);
+    } else {
+      showChatError(error instanceof Error ? error.message : "生成失败，请重试。");
+    }
     chatInput.value = message;
     chatInput.dispatchEvent(new Event("input", { bubbles: true }));
   } finally {
     document.querySelector("#typing-indicator")?.remove();
     busy = false;
+    activeChatController = null;
     updateSendState();
     chatInput.focus();
   }
@@ -1544,6 +1573,7 @@ document.querySelector("#all-conversations-button").addEventListener("click", ()
   renderConversationLists();
   conversationManager.showModal();
 });
+document.querySelector("#export-conversations-button").addEventListener("click", exportConversations);
 document.querySelector("#close-conversation-manager").addEventListener("click", () => conversationManager.close());
 conversationList.addEventListener("click", handleConversationAction);
 managerConversationList.addEventListener("click", handleConversationAction);
@@ -1700,9 +1730,13 @@ cancelSettings.addEventListener("click", () => {
 
 providerInput.addEventListener("change", () => {
   syncProviderSettings();
+  syncThinkingEffortSupport();
   if (providerInput.value === "custom") customProviderInput.focus();
 });
-customProviderInput.addEventListener("input", () => syncProviderSettings());
+customProviderInput.addEventListener("input", () => {
+  syncProviderSettings();
+  syncThinkingEffortSupport();
+});
 protocolInput.addEventListener("change", () => syncProviderSettings());
 webSearchToggle.addEventListener("click", () => setWebSearchEnabled(!isWebSearchEnabled()));
 thinkingEffortInput.addEventListener("input", syncThinkingEffortLabel);
@@ -1784,6 +1818,11 @@ configForm.addEventListener("submit", async (event) => {
 chatForm.addEventListener("submit", (event) => {
   event.preventDefault();
   sendChatMessage();
+});
+sendButton.addEventListener("click", (event) => {
+  if (!busy) return;
+  event.preventDefault();
+  activeChatController?.abort();
 });
 chatInput.addEventListener("input", () => {
   chatInput.style.height = "auto";
@@ -2147,6 +2186,7 @@ generatorForm.addEventListener("submit", async (event) => {
 syncProviderSettings();
 setConnectionLabel(null);
 syncThinkingEffortLabel();
+syncThinkingEffortSupport();
 syncAnswerDetailLabel();
 syncUserMemoryCount();
 updateMemoryState();
