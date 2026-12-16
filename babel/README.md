@@ -26,7 +26,7 @@ Agent 会自动读取同级 Skill 仓库中选择档位对应的资源：
 
 ## 第一次使用
 
-下载并解压 [Babel Windows 安装包](https://github.com/Koloyaaa/academic-translation-toolkit/releases/download/v4.2.0/babel-v0-demo-windows.zip)。需要 Python 3.10 或更高版本；首次启动时会联网安装组件，并创建独立环境，不会把依赖装进系统 Python。
+下载并解压[最新仓库压缩包](https://github.com/Koloyaaa/academic-translation-toolkit/archive/refs/heads/main.zip)，进入其中的 `babel` 文件夹。需要 Python 3.10 或更高版本；首次启动时会联网安装组件，并创建独立环境，不会把依赖装进系统 Python。
 
 1. 安装 Python 3.10 或更高版本。
 2. 双击 `Babel 启动.bat`。首次运行会自动创建 `.venv` 并安装组件，后续启动会直接打开 Babel。
