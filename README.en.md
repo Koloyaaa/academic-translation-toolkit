@@ -10,7 +10,13 @@
 
 This project turns English, French, and other foreign-language course materials into Chinese study notes. It preserves course structure, terminology, formulas, examples, and exercises, and can produce HTML, DOCX, or Markdown. Pro and Max can also produce editable PPTX decks. The [Chinese README](README.md) is authoritative if the two versions differ.
 
-The project appears in [VoltAgent's awesome-agent-skills](https://github.com/VoltAgent/awesome-agent-skills), [heilcheng's awesome-agent-skills](https://github.com/heilcheng/awesome-agent-skills), [StudentSuite's awesome-skills-plugins-for-students](https://github.com/StudentSuite/awesome-skills-plugins-for-students), and [yzfly's awesome-skills-zh](https://github.com/yzfly/awesome-skills-zh).
+The project is listed in **six Skill catalogue repositories** maintained by five owners.
+
+- VoltAgent's [awesome-agent-skills](https://github.com/VoltAgent/awesome-agent-skills) and [claude-code-skills](https://github.com/VoltAgent/claude-code-skills)
+- [heilcheng/awesome-agent-skills](https://github.com/heilcheng/awesome-agent-skills)
+- [StudentSuite/awesome-skills-plugins-for-students](https://github.com/StudentSuite/awesome-skills-plugins-for-students)
+- [yzfly/awesome-skills-zh](https://github.com/yzfly/awesome-skills-zh)
+- [karanb192/awesome-claude-skills](https://github.com/karanb192/awesome-claude-skills)
 
 ## Quick start
 
