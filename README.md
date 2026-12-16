@@ -6,9 +6,9 @@
 
 本项目帮助你学习和翻译英语、法语等外文资料。你可以使用本机网页助手 Babel，也可以将翻译 Skill 安装到支持 Agent Skills 的工具中，配合 Prompt 模板使用。
 
-项目已被 **6 个 Skill 目录仓库**收录，来自 5 位维护者。
+项目已被 **5 个 Skill 目录仓库**收录，来自 5 位维护者。
 
-- VoltAgent 的 [awesome-agent-skills](https://github.com/VoltAgent/awesome-agent-skills) 和 [claude-code-skills](https://github.com/VoltAgent/claude-code-skills)
+- VoltAgent 的 [awesome-agent-skills](https://github.com/VoltAgent/awesome-agent-skills)
 - [heilcheng/awesome-agent-skills](https://github.com/heilcheng/awesome-agent-skills)
 - [StudentSuite/awesome-skills-plugins-for-students](https://github.com/StudentSuite/awesome-skills-plugins-for-students)
 - [yzfly/awesome-skills-zh](https://github.com/yzfly/awesome-skills-zh)
