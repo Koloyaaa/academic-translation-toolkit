@@ -5,6 +5,8 @@ const connectButton = document.querySelector("#connect-button");
 const connectError = document.querySelector("#connect-error");
 const rememberInput = document.querySelector("#remember-user");
 const rememberStatus = document.querySelector("#remember-status");
+const clearSavedLoginButton = document.querySelector("#clear-saved-login");
+const contextNote = document.querySelector("#context-note");
 const cancelSettings = document.querySelector("#cancel-settings");
 const providerInput = document.querySelector("#provider");
 const customProviderField = document.querySelector("#custom-provider-field");
@@ -162,7 +164,15 @@ function loadUserMemory() {
 }
 
 function updateMemoryState() {
-  memoryState.textContent = userMemory.enabled ? "已开启 · 跨对话参考" : userMemory.text ? "已保存 · 未启用" : "未设置 · 可跨对话参考";
+  memoryState.textContent = userMemory.enabled ? "手动管理 · 已开启跨对话参考" : userMemory.text ? "手动管理 · 已保存，未启用" : "手动管理 · 未设置";
+}
+
+function updateContextNote(turns = conversationTurns) {
+  const hasLongMessage = turns.some((turn) =>
+    (turn.modelUserContent || turn.userText).length > 24000 || turn.assistantText.length > 24000);
+  contextNote.textContent = turns.length > 9 || hasLongMessage
+    ? "对话较长，较早消息或超长内容可能不会发送给模型。每次最多发送最近 20 条消息，单条最多 24,000 字符。"
+    : "每次最多发送最近 20 条消息，单条内容最多 24,000 字符。";
 }
 
 function syncUserMemoryCount() {
@@ -503,6 +513,7 @@ function bindConversationCollection(container) {
 }
 
 function renderConversation(turns = conversationTurns) {
+  updateContextNote(turns);
   messageList.replaceChildren();
   welcomePanel.hidden = turns.length > 0;
   for (const turn of turns) {
@@ -1151,6 +1162,7 @@ function refillActiveConfig() {
 }
 
 function showAuthScreen(editing = false) {
+  clearSavedLoginButton.hidden = !hasRememberedConfig();
   if (editing) refillActiveConfig();
   else document.querySelector("#api-key").placeholder = "粘贴你的 API Key";
   document.querySelector("#connect-title").textContent = editing ? "更新模型连接" : "连接你的模型";
@@ -1197,6 +1209,19 @@ function saveRememberedConfig(config, shouldRemember) {
   }
 }
 
+clearSavedLoginButton.addEventListener("click", () => {
+  try {
+    localStorage.removeItem(rememberedConfigKey);
+    rememberInput.checked = false;
+    if (!activeConfig) apiKeyInput.value = "";
+    clearSavedLoginButton.hidden = true;
+    rememberStatus.textContent = "已清除此浏览器保存的登录信息。";
+  } catch {
+    rememberStatus.textContent = "无法清除登录信息，请检查浏览器存储权限。";
+  }
+  rememberStatus.hidden = false;
+});
+
 function clearRememberedConfig() {
   try {
     localStorage.removeItem(rememberedConfigKey);
@@ -1206,6 +1231,7 @@ function clearRememberedConfig() {
 }
 
 async function restoreRememberedConfig() {
+  clearSavedLoginButton.hidden = !hasRememberedConfig();
   let saved = null;
   try {
     saved = JSON.parse(localStorage.getItem(rememberedConfigKey) || "null");
@@ -1224,6 +1250,7 @@ async function restoreRememberedConfig() {
   rememberStatus.textContent = "正在恢复本机登录…";
   rememberStatus.hidden = false;
   connectButton.disabled = true;
+  clearSavedLoginButton.disabled = true;
   connectButton.querySelector(".button-label").textContent = "正在恢复登录…";
   try {
     const response = await fetch("/api/connect", {
@@ -1244,6 +1271,7 @@ async function restoreRememberedConfig() {
     rememberStatus.hidden = true;
     showConnectError(`本机保存的连接暂不可用。${error instanceof Error ? error.message : "请检查模型信息。"}`);
   } finally {
+    clearSavedLoginButton.disabled = false;
     connectButton.disabled = false;
     connectButton.querySelector(".button-label").textContent = "连接并进入工作区";
   }
@@ -2190,6 +2218,7 @@ syncThinkingEffortSupport();
 syncAnswerDetailLabel();
 syncUserMemoryCount();
 updateMemoryState();
+updateContextNote();
 renderConversationLists();
 updateSendState();
 restoreSidebarPreference();
