@@ -189,6 +189,7 @@ button { color: inherit; }
 
 .composer { position: sticky; z-index: 3; bottom: 0; width: min(100%, 860px); align-self: center; margin-top: auto; padding: 10px 11px 9px 15px; border: 1px solid #deded7; border-radius: 8px; background: #fff; box-shadow: 0 -10px 24px rgb(251 250 247 / 82%); transition: border-color .15s ease, box-shadow .15s ease; }
 .composer:focus-within { border-color: #aab9c8; box-shadow: 0 0 0 2px rgb(83 103 131 / 8%), 0 -10px 24px rgb(251 250 247 / 82%); }
+.context-note { margin: 0 0 7px; color: #62655d; font-size: 13px; line-height: 1.5; }
 .composer-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px 16px; padding-bottom: 4px; }
 .composer textarea { width: 100%; min-height: 48px; max-height: 220px; display: block; resize: none; padding: 9px 0 8px; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 13px; line-height: 1.65; }
 .composer textarea::placeholder { color: #777a72; }

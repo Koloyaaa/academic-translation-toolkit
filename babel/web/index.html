@@ -92,6 +92,7 @@
           </div>
 
           <form class="composer" id="chat-form">
+            <p class="context-note" id="context-note" role="status">每次最多发送最近 20 条消息，单条内容最多 24,000 字符。</p>
             <div class="composer-toolbar">
               <div class="learning-mode-control">
                 <span class="learning-mode-label">学习方式</span>
@@ -338,10 +339,11 @@
           </details>
           <p class="search-login-note">联网搜索仅 DeepSeek 服务可用，支持 OpenAI 与 Anthropic 兼容格式；模型需支持 DeepSeek Web Tools（官方示例为 deepseek-flash）。</p>
           <div class="memory-settings-row">
-            <span class="memory-settings-copy"><strong>长期学习记忆</strong><small id="memory-state">未设置 · 可跨对话参考</small></span>
+            <span class="memory-settings-copy"><strong>长期学习记忆</strong><small id="memory-state">手动管理 · 未设置</small></span>
             <button class="secondary-button" id="open-memory-button" type="button">管理记忆</button>
           </div>
-          <label class="remember-choice" for="remember-user"><input id="remember-user" type="checkbox"><span><strong>在本机记住登录</strong><small>保存在当前设备的浏览器中；请勿在公用设备勾选。</small></span></label>
+          <label class="remember-choice" for="remember-user"><input id="remember-user" type="checkbox"><span><strong>在本机记住登录</strong><small>密钥保存在此浏览器的本地存储中，请勿在公用设备勾选。</small></span></label>
+          <button class="memory-clear-button" id="clear-saved-login" type="button" hidden>清除已保存的登录信息</button>
           <p class="privacy-note" id="connection-note">连接时会发送一条简短验证请求，可能产生少量接口用量。</p>
           <p class="remember-status" id="remember-status" role="status" hidden></p>
           <p class="connect-error" id="connect-error" role="alert" hidden></p>
