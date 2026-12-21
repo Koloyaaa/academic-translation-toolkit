@@ -1,10 +1,10 @@
 # 更新记录
 
-## 待发布
+## Babel V0.0.3 Demo（2026-12-21）
 
 - 聊天使用本地打包的 Marked 和 DOMPurify 处理 Markdown，继续使用 KaTeX 显示公式。
 - 按服务商显示连接说明和联网搜索支持情况。
-- 明确同仓库内各档 Skill 的目录位置。
+- 明确同仓库内各档 Skill 的目录位置，补充 Markdown 显示示例。
 
 ## Babel V0.0.2 Demo（2026-12-19）
 
