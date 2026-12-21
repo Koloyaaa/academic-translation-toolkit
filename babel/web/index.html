@@ -11,6 +11,8 @@
     <link rel="stylesheet" href="./app.css?v=6">
     <script src="./vendor/katex/katex.min.js" defer></script>
     <script src="./vendor/katex/contrib/auto-render.min.js" defer></script>
+    <script src="./vendor/marked/marked.umd.js" defer></script>
+    <script src="./vendor/dompurify/purify.min.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
   <body>
@@ -337,7 +339,7 @@
               <div class="field"><label class="field-label" for="api-url">模型接口地址</label><input id="api-url" type="url" maxlength="500" placeholder="例如：https://api.deepseek.com" autocomplete="url" required><p class="field-help" id="api-url-help">DeepSeek 会自动填入官方地址；其他服务商请按其文档填写。</p></div>
             </div>
           </details>
-          <p class="search-login-note">联网搜索仅 DeepSeek 服务可用，支持 OpenAI 与 Anthropic 兼容格式；模型需支持 DeepSeek Web Tools（官方示例为 deepseek-flash）。</p>
+          <p class="search-login-note" id="provider-capabilities" role="status">选择服务商后查看连接和联网搜索说明。</p>
           <div class="memory-settings-row">
             <span class="memory-settings-copy"><strong>长期学习记忆</strong><small id="memory-state">手动管理 · 未设置</small></span>
             <button class="secondary-button" id="open-memory-button" type="button">管理记忆</button>
