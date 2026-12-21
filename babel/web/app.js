@@ -843,6 +843,12 @@ function syncProviderSettings() {
   const provider = selectedProviderName();
   const deepseek = isDeepSeek(provider);
   const local = isLocalProvider(provider);
+  const capabilities = document.querySelector("#provider-capabilities");
+  capabilities.textContent = !provider ? "选择服务商后查看连接和联网搜索说明。"
+    : deepseek ? "DeepSeek 支持联网搜索，所选模型也需支持 Web Tools。"
+    : local ? "请先启动本地服务，在接口设置中确认本机地址。联网搜索仅支持 DeepSeek。"
+    : "当前服务商不支持 Babel 的联网搜索开关。";
+  if (local) document.querySelector(".advanced-settings").open = true;
   const activeConfigCanSearch = canUseWebSearch(activeConfig);
   customProviderField.hidden = providerInput.value !== "custom";
   customProviderInput.required = !customProviderField.hidden;
@@ -884,80 +890,7 @@ function localProviderHelp(provider, local) {
   if (local) {
     return "填写本机 OpenAI 兼容服务地址；该服务需运行在打开本助手的同一台设备上。";
   }
-  return "DeepSeek 会自动填入官方地址；其他服务商请按其文档填写。";
-}
-
-let inlineMathPlaceholderId = 0;
-
-function renderInlineMarkdown(parent, text) {
-  const mathFragments = [];
-  const protectedText = String(text).replace(/\$\$[^$]+?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|(?<!\\)\$(?!\$)[^$\n]+(?<!\\)\$/g, (formula) => {
-    const token = `\uE000${inlineMathPlaceholderId++}\uE001`;
-    mathFragments.push({ token, formula });
-    return token;
-  });
-  renderInlineMarkdownSegments(parent, protectedText);
-  for (const { token, formula } of mathFragments) {
-    const walker = document.createTreeWalker(parent, NodeFilter.SHOW_TEXT);
-    const matchingNodes = [];
-    while (walker.nextNode()) {
-      if (walker.currentNode.nodeValue.includes(token)) matchingNodes.push(walker.currentNode);
-    }
-    for (const node of matchingNodes) {
-      const pieces = node.nodeValue.split(token);
-      const replacement = document.createDocumentFragment();
-      pieces.forEach((piece, index) => {
-        if (piece) replacement.append(document.createTextNode(piece));
-        if (index < pieces.length - 1) replacement.append(document.createTextNode(formula));
-      });
-      node.replaceWith(replacement);
-    }
-  }
-}
-
-function renderInlineMarkdownSegments(parent, text) {
-  const inlinePattern = /(`[^`\n]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|_[^_\n]+_)/g;
-  let cursor = 0;
-  for (const match of text.matchAll(inlinePattern)) {
-    const value = match[0];
-    if (match.index > cursor) parent.append(document.createTextNode(text.slice(cursor, match.index)));
-    if (value.startsWith("`") && value.endsWith("`")) {
-      const code = document.createElement("code");
-      code.textContent = value.slice(1, -1);
-      parent.append(code);
-    } else if (value.startsWith("[")) {
-      const divider = value.lastIndexOf("](");
-      const label = value.slice(1, divider);
-      const rawUrl = value.slice(divider + 2, -1);
-      try {
-        const url = new URL(rawUrl);
-        if (["http:", "https:"].includes(url.protocol)) {
-          const link = document.createElement("a");
-          link.href = url.href;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          link.textContent = label;
-          parent.append(link);
-        } else parent.append(document.createTextNode(value));
-      } catch {
-        parent.append(document.createTextNode(value));
-      }
-    } else if (value.startsWith("**") || value.startsWith("__")) {
-      const strong = document.createElement("strong");
-      strong.textContent = value.slice(2, -2);
-      parent.append(strong);
-    } else {
-      const emphasis = document.createElement("em");
-      emphasis.textContent = value.slice(1, -1);
-      parent.append(emphasis);
-    }
-    cursor = match.index + value.length;
-  }
-  if (cursor < text.length) parent.append(document.createTextNode(text.slice(cursor)));
-}
-
-function markdownTableCells(line) {
-  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+  return "请按所选服务商的文档填写兼容接口的根地址。";
 }
 
 function renderMath(container) {
@@ -975,138 +908,54 @@ function renderMath(container) {
   });
 }
 
+function escapeMathText(value) {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+if (window.marked) {
+  window.marked.use({
+    gfm: true,
+    extensions: [{
+      name: "displayMath",
+      level: "block",
+      start(src) { return src.search(/(?:^|\n)\s*(?:\$\$|\\\[)/); },
+      tokenizer(src) {
+        const match = /^(?:[ \t]*\$\$([\s\S]+?)\$\$|[ \t]*\\\[([\s\S]+?)\\\])(?:[ \t]*\n|$)/.exec(src);
+        if (match) return { type: "displayMath", raw: match[0], formula: match[1] ?? match[2] };
+      },
+      renderer(token) {
+        return '<div class="math-block">$$' + escapeMathText(token.formula) + '$$</div>\n';
+      },
+    }, {
+      name: "inlineMath",
+      level: "inline",
+      start(src) { return src.search(/\$|\\\(/); },
+      tokenizer(src) {
+        const match = /^(?:\$([^$\n]+?)\$(?!\$)|\\\(([\s\S]+?)\\\))/.exec(src);
+        if (match) return { type: "inlineMath", raw: match[0], formula: match[1] ?? match[2] };
+      },
+      renderer(token) { return '<span>' + escapeMathText('$' + token.formula + '$') + '</span>'; },
+    }],
+  });
+}
+
 function renderMarkdown(container, markdown) {
-  const lines = String(markdown || "").replace(/\r\n?/g, "\n").split("\n");
-  const isListLine = (line) => /^\s*(?:[-*+]\s+|\d+[.)]\s+)/.test(line);
-  const isMathBlock = (line) => /^\s*(?:\$\$|\\\[)/.test(line);
-  const isBlockStart = (line) => /^(?:#{1,6}\s|```|>\s?|\s*[-*_]{3,}\s*$)/.test(line) || isListLine(line) || isMathBlock(line);
-  let index = 0;
-
-  while (index < lines.length) {
-    const line = lines[index];
-    if (!line.trim()) { index += 1; continue; }
-
-    const mathStart = line.match(/^\s*(\$\$|\\\[)\s*(.*)$/);
-    if (mathStart) {
-      const delimiter = mathStart[1];
-      const closing = delimiter === "$$" ? /\$\$\s*$/ : /\\\]\s*$/;
-      let formula = mathStart[2];
-      if (closing.test(formula)) {
-        formula = formula.replace(closing, "");
-        index += 1;
-      } else {
-        const formulaLines = [formula];
-        index += 1;
-        while (index < lines.length && !closing.test(lines[index])) formulaLines.push(lines[index++]);
-        if (index < lines.length) {
-          formulaLines.push(lines[index].replace(closing, ""));
-          index += 1;
-        }
-        formula = formulaLines.join("\n");
-      }
-      const block = document.createElement("div");
-      block.className = "math-block";
-      block.textContent = delimiter === "$$" ? `$$${formula}$$` : `\\[${formula}\\]`;
-      container.append(block);
-      continue;
-    }
-
-    if (/^```/.test(line)) {
-      const codeLines = [];
-      index += 1;
-      while (index < lines.length && !/^```/.test(lines[index])) codeLines.push(lines[index++]);
-      if (index < lines.length) index += 1;
-      const pre = document.createElement("pre");
-      const code = document.createElement("code");
-      code.textContent = codeLines.join("\n");
-      pre.append(code);
-      container.append(pre);
-      continue;
-    }
-
-    const heading = line.match(/^(#{1,6})\s+(.+)$/);
-    if (heading) {
-      const element = document.createElement(`h${heading[1].length}`);
-      renderInlineMarkdown(element, heading[2]);
-      container.append(element);
-      index += 1;
-      continue;
-    }
-
-    if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
-      container.append(document.createElement("hr"));
-      index += 1;
-      continue;
-    }
-
-    if (line.includes("|") && index + 1 < lines.length) {
-      const separator = markdownTableCells(lines[index + 1]);
-      if (separator.length > 1 && separator.every((cell) => /^:?-{3,}:?$/.test(cell))) {
-        const table = document.createElement("table");
-        const head = document.createElement("thead");
-        const headerRow = document.createElement("tr");
-        for (const cellText of markdownTableCells(line)) {
-          const cell = document.createElement("th");
-          renderInlineMarkdown(cell, cellText);
-          headerRow.append(cell);
-        }
-        head.append(headerRow);
-        table.append(head);
-        index += 2;
-        const body = document.createElement("tbody");
-        while (index < lines.length && lines[index].includes("|")) {
-          const row = document.createElement("tr");
-          for (const cellText of markdownTableCells(lines[index])) {
-            const cell = document.createElement("td");
-            renderInlineMarkdown(cell, cellText);
-            row.append(cell);
-          }
-          body.append(row);
-          index += 1;
-        }
-        table.append(body);
-        container.append(table);
-        continue;
-      }
-    }
-
-    if (/^>\s?/.test(line)) {
-      const quote = document.createElement("blockquote");
-      const paragraph = document.createElement("p");
-      while (index < lines.length && /^>\s?/.test(lines[index])) {
-        if (paragraph.childNodes.length) paragraph.append(document.createElement("br"));
-        renderInlineMarkdown(paragraph, lines[index++].replace(/^>\s?/, ""));
-      }
-      quote.append(paragraph);
-      container.append(quote);
-      continue;
-    }
-
-    if (isListLine(line)) {
-      const ordered = /^\s*\d+[.)]\s+/.test(line);
-      const list = document.createElement(ordered ? "ol" : "ul");
-      while (index < lines.length && isListLine(lines[index]) === true && /^\s*\d+[.)]\s+/.test(lines[index]) === ordered) {
-        const item = document.createElement("li");
-        renderInlineMarkdown(item, lines[index].replace(/^\s*(?:[-*+]\s+|\d+[.)]\s+)/, ""));
-        list.append(item);
-        index += 1;
-      }
-      container.append(list);
-      continue;
-    }
-
-    const paragraph = document.createElement("p");
-    const paragraphLines = [];
-    while (index < lines.length && lines[index].trim() && !isBlockStart(lines[index])) {
-      paragraphLines.push(lines[index++]);
-    }
-    if (!paragraphLines.length) paragraphLines.push(lines[index++]);
-    paragraphLines.forEach((paragraphLine, lineIndex) => {
-      if (lineIndex) paragraph.append(document.createElement("br"));
-      renderInlineMarkdown(paragraph, paragraphLine);
-    });
-    container.append(paragraph);
+  const source = String(markdown || "");
+  if (!window.marked || !window.DOMPurify) {
+    container.textContent = source;
+    return;
   }
+  const html = window.marked.parse(source, { async: false });
+  const fragment = window.DOMPurify.sanitize(html, {
+    RETURN_DOM_FRAGMENT: true,
+    FORBID_TAGS: ["img", "iframe", "style", "form", "input", "button"],
+    FORBID_ATTR: ["style"],
+  });
+  for (const link of fragment.querySelectorAll("a")) {
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  }
+  container.replaceChildren(fragment);
   renderMath(container);
 }
 
@@ -1129,6 +978,11 @@ function setConnectionLabel(config) {
   state.lastElementChild.textContent = config ? "已连接" : "等待连接";
   syncThinkingEffortSupport();
   webSearchToggle.disabled = !canUseWebSearch(config);
+  const searchRequirement = document.querySelector("#search-requirement");
+  searchRequirement.textContent = !config ? "连接模型后查看联网搜索支持情况。"
+    : canUseWebSearch(config) ? "所选 DeepSeek 模型需支持 Web Tools 才能使用联网搜索。"
+    : "当前服务商不支持联网搜索，请连接支持 Web Tools 的 DeepSeek 模型。";
+  webSearchToggle.title = searchRequirement.textContent;
   if (!canUseWebSearch(config)) setWebSearchEnabled(false);
 }
 

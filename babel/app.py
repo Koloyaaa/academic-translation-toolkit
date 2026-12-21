@@ -1690,6 +1690,12 @@ class AgentHandler(BaseHTTPRequestHandler):
             return self._serve_file(WEB_ROOT / "app.js", "text/javascript; charset=utf-8")
         if request_path in {"/brand-icon.svg", "/static/brand-icon.svg"}:
             return self._serve_file(WEB_ROOT / "brand-icon.svg", "image/svg+xml; charset=utf-8")
+        vendor_scripts = {
+            "/vendor/marked/marked.umd.js": WEB_ROOT / "vendor" / "marked" / "marked.umd.js",
+            "/vendor/dompurify/purify.min.js": WEB_ROOT / "vendor" / "dompurify" / "purify.min.js",
+        }
+        if request_path in vendor_scripts:
+            return self._serve_file(vendor_scripts[request_path], "text/javascript; charset=utf-8")
         katex_prefix = next(
             (prefix for prefix in ("/static/katex/", "/vendor/katex/") if request_path.startswith(prefix)),
             None,

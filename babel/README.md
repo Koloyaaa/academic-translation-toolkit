@@ -16,13 +16,13 @@ academic-translation-toolkit/
 └── skills/
 ```
 
-Agent 会自动读取同级 Skill 仓库中选择档位对应的资源：
+Babel 会自动读取同一仓库中所选档位的 Skill：
 
 ```text
-academic-translation-toolkit/skills/{lite,plus,pro,max}/skills/
+skills/{lite,plus,pro,max}/skills/
 ```
 
-如果 Skill 放在其他位置，可在启动前设置 `TRANSLATOR_SKILL_PATH`，指向 Skill 仓库或对应的翻译 Skill 目录。
+如果 Skill 放在其他位置，可在启动前设置 `TRANSLATOR_SKILL_PATH`，指向包含 `skills/` 的仓库目录或对应的翻译 Skill 目录。
 
 ## 第一次使用
 
@@ -46,6 +46,8 @@ python app.py --port 8765
 
 对话在本机浏览器存储。浏览器空间不足时，Babel 会提示保存失败并保留当前页面中的数据；请在“全部对话”中导出 JSON 备份、删除旧记录后再刷新页面。导出文件包含对话正文，请妥善保管。
 
+聊天支持 Markdown 表格、嵌套列表和代码块，数学公式使用 KaTeX 显示。可参考 [Markdown 显示示例](docs/markdown-preview.md)。
+
 ## 模型接口
 
 Agent 支持 OpenAI Chat Completions 和 Anthropic Messages 两种兼容格式。选择对应格式并填写服务商提供的接口根地址即可；Agent 会补齐 `/v1/chat/completions` 或 `/v1/messages`。DeepSeek 的 Anthropic 兼容根地址为 `https://api.deepseek.com/anthropic`。
@@ -57,7 +59,7 @@ Agent 支持 OpenAI Chat Completions 和 Anthropic Messages 两种兼容格式�
 ## 密钥与文件
 
 - 未勾选“在本机记住登录”时，API Key 只保留在当前页面的内存中，关闭或刷新页面后需要重新连接。
-- 勾选后，登录信息会保存在当前浏览器的本机存储中；它不会同步到其他设备。
+- 勾选后，登录信息会保存在当前浏览器的本机存储中；它不会同步到其他设备。可在模型连接页面清除已保存的登录信息。
 - 对话、对话分类和长期学习记忆保存在当前浏览器中。长期记忆由你在设置里编辑；只有开启“在学习内容的所有对话中参考”后，才会随聊天发送给所选模型。
 - 讲义翻译选项也保存在当前浏览器，方便下次沿用；讲义正文不会写入这些偏好。
 - 服务只绑定 `127.0.0.1`，不会开放给局域网设备。
