@@ -1,10 +1,10 @@
 # 更新记录
 
-## Markdown 显示与模型设置（待发布）
+## V4.2.3（2026-12-21）
 
-- 使用 Marked 解析 Markdown，清理生成的 HTML 后显示。嵌套列表、转义竖线表格、代码与数学公式可组合呈现。
-- 按所选服务商显示本地地址和联网搜索说明。
-- 统一 Babel 使用说明中的 Skill 目录示例。
+- 发布 Babel V0.0.3 Demo。聊天使用本地打包的 Marked 和 DOMPurify 处理 Markdown，继续用 KaTeX 显示公式。
+- 模型连接页按服务商显示地址和联网搜索说明，帮助区分本地服务与 DeepSeek Web Tools 的使用条件。
+- 更新 Babel 的 Skill 目录说明，并补充 Markdown 显示示例。
 
 ## V4.2.2（2026-12-19）
 
