@@ -80,6 +80,7 @@ const translationPreferencesStorageKey = "foreign-translator-preferences-v1";
 if (typeof actionMenu.showPopover !== "function") actionMenu.hidden = true;
 let activeConfig = null;
 let suggestedApiUrl = "";
+let credentialTargetChanged = false;
 let pendingChatFile = null;
 let busy = false;
 let activeChatController = null;
@@ -111,9 +112,9 @@ function loadFolders() {
   try {
     const saved = JSON.parse(localStorage.getItem(foldersStorageKey) || "[]");
     if (!Array.isArray(saved)) return [];
-    return saved.filter((item) => item && typeof item.id === "string").slice(0, 30).map((item) => ({
+    return saved.filter((item) => item && typeof item.id === "string").map((item) => ({
       id: item.id,
-      name: typeof item.name === "string" ? item.name.slice(0, 50) : "新分类",
+      name: typeof item.name === "string" ? item.name : "新分类",
       collapsed: Boolean(item.collapsed),
       createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
     }));
@@ -128,19 +129,19 @@ function loadConversations() {
     if (!Array.isArray(saved)) return [];
     return saved.filter((item) => item && typeof item.id === "string" && Array.isArray(item.turns)).map((item) => ({
       id: item.id,
-      title: typeof item.title === "string" ? item.title.slice(0, 80) : "新对话",
+      title: typeof item.title === "string" ? item.title : "新对话",
       titleEdited: Boolean(item.titleEdited),
       folderId: typeof item.folderId === "string" && folders.some((folder) => folder.id === item.folderId) ? item.folderId : null,
       createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
       updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : new Date().toISOString(),
       turns: item.turns.filter((turn) => turn && typeof turn === "object" && typeof turn.userText === "string" && typeof turn.assistantText === "string").map((turn) => ({
         id: typeof turn.id === "string" ? turn.id : createId(),
-        userText: turn.userText.slice(0, 20_000),
-        modelUserContent: typeof turn.modelUserContent === "string" ? turn.modelUserContent.slice(0, 24_000) : turn.userText.slice(0, 20_000),
-        attachmentName: typeof turn.attachmentName === "string" ? turn.attachmentName.slice(0, 240) : "",
-        attachmentContext: typeof turn.attachmentContext === "string" ? turn.attachmentContext.slice(0, 24_000) : "",
-        assistantText: turn.assistantText.slice(0, 100_000),
-        sources: Array.isArray(turn.sources) ? turn.sources.slice(0, 12) : [],
+        userText: turn.userText,
+        modelUserContent: typeof turn.modelUserContent === "string" ? turn.modelUserContent : turn.userText,
+        attachmentName: typeof turn.attachmentName === "string" ? turn.attachmentName : "",
+        attachmentContext: typeof turn.attachmentContext === "string" ? turn.attachmentContext : "",
+        assistantText: turn.assistantText,
+        sources: Array.isArray(turn.sources) ? turn.sources : [],
         searched: Boolean(turn.searched),
         createdAt: typeof turn.createdAt === "string" ? turn.createdAt : new Date().toISOString(),
       })),
@@ -210,7 +211,7 @@ function exportConversations() {
 
 function saveFolders() {
   try {
-    localStorage.setItem(foldersStorageKey, JSON.stringify(folders.slice(0, 30)));
+    localStorage.setItem(foldersStorageKey, JSON.stringify(folders));
     renderConversationLists();
     return true;
   } catch {
@@ -839,6 +840,29 @@ function suggestedEndpoint(provider, protocol) {
   return "";
 }
 
+function sameCredentialTarget(left, right) {
+  if (!left || !right || typeof left.provider !== "string" || typeof right.provider !== "string" ||
+      typeof left.api_url !== "string" || typeof right.api_url !== "string") return false;
+  if (left.provider.trim().toLowerCase() !== right.provider.trim().toLowerCase() ||
+      left.protocol !== right.protocol) return false;
+  try {
+    // URL normalizes host case and default ports while preserving the endpoint path.
+    return new URL(left.api_url.trim()).href === new URL(right.api_url.trim()).href;
+  } catch {
+    return false;
+  }
+}
+
+function resetCredentialForNewTarget() {
+  apiKeyInput.value = "";
+  apiKeyInput.type = "password";
+  const toggle = document.querySelector("#toggle-key");
+  toggle.textContent = "显示";
+  toggle.setAttribute("aria-label", "显示 API Key");
+  toggle.setAttribute("aria-pressed", "false");
+  credentialTargetChanged = true;
+}
+
 function syncProviderSettings() {
   const provider = selectedProviderName();
   const deepseek = isDeepSeek(provider);
@@ -854,12 +878,19 @@ function syncProviderSettings() {
   customProviderInput.required = !customProviderField.hidden;
   apiKeyInput.required = !local;
   apiKeyLabel.textContent = local ? "API Key（可选）" : "API Key";
-  const keepingProvider = activeConfig && activeConfig.provider.toLocaleLowerCase() === provider.toLocaleLowerCase();
-  apiKeyInput.placeholder = keepingProvider
+  const nextSuggested = suggestedEndpoint(provider, protocolInput.value);
+  if (!apiUrlInput.value.trim() || apiUrlInput.value === suggestedApiUrl) {
+    apiUrlInput.value = nextSuggested;
+  }
+  suggestedApiUrl = nextSuggested;
+  const keepingTarget = sameCredentialTarget(activeConfig, currentConfigFromForm());
+  apiKeyInput.placeholder = keepingTarget
     ? "留空以保留当前密钥"
     : local ? "通常无需填写；启用鉴权时再填写" : "粘贴你的 API Key";
-  apiKeyHelp.hidden = !local;
-  apiKeyHelp.textContent = "本地服务通常无需密钥；如果启用了鉴权，可以填写服务密钥。";
+  apiKeyHelp.hidden = !local && !credentialTargetChanged;
+  apiKeyHelp.textContent = credentialTargetChanged
+    ? "服务商或接口地址已更改，请填写对应的密钥。本地服务未启用鉴权时可留空。"
+    : "本地服务通常无需密钥；如果启用了鉴权，可以填写服务密钥。";
   protocolInput.disabled = local;
   if (local) protocolInput.value = "openai";
   webSearchToggle.disabled = !activeConfigCanSearch;
@@ -873,11 +904,6 @@ function syncProviderSettings() {
   if (!activeConfigCanSearch) {
     setWebSearchEnabled(false);
   }
-  const nextSuggested = suggestedEndpoint(provider, protocolInput.value);
-  if (!apiUrlInput.value.trim() || apiUrlInput.value === suggestedApiUrl) {
-    apiUrlInput.value = nextSuggested;
-  }
-  suggestedApiUrl = nextSuggested;
 }
 
 function localProviderHelp(provider, local) {
@@ -998,6 +1024,7 @@ function hideConnectError() {
 
 function refillActiveConfig() {
   if (!activeConfig) return;
+  credentialTargetChanged = false;
   selectProvider(activeConfig.provider);
   document.querySelector("#model").value = activeConfig.model;
   protocolInput.value = activeConfig.protocol;
@@ -1503,11 +1530,6 @@ folderNameForm.addEventListener("submit", (event) => {
     error.hidden = false;
     return;
   }
-  if (!renamingFolderId && folders.length >= 30) {
-    error.textContent = "最多可创建 30 个分类。";
-    error.hidden = false;
-    return;
-  }
   if (renamingFolderId) {
     const folder = folders.find((item) => item.id === renamingFolderId);
     if (!folder) return;
@@ -1611,15 +1633,29 @@ cancelSettings.addEventListener("click", () => {
 });
 
 providerInput.addEventListener("change", () => {
+  resetCredentialForNewTarget();
+  apiUrlInput.value = "";
   syncProviderSettings();
   syncThinkingEffortSupport();
   if (providerInput.value === "custom") customProviderInput.focus();
 });
 customProviderInput.addEventListener("input", () => {
+  resetCredentialForNewTarget();
   syncProviderSettings();
   syncThinkingEffortSupport();
 });
-protocolInput.addEventListener("change", () => syncProviderSettings());
+protocolInput.addEventListener("change", () => {
+  resetCredentialForNewTarget();
+  syncProviderSettings();
+});
+apiUrlInput.addEventListener("input", () => {
+  resetCredentialForNewTarget();
+  apiKeyInput.placeholder = isLocalProvider(selectedProviderName())
+    ? "通常无需填写；启用鉴权时再填写" : "粘贴你的 API Key";
+  apiKeyHelp.hidden = false;
+  apiKeyHelp.textContent = "接口地址已更改，请填写对应的密钥。本地服务未启用鉴权时可留空。";
+});
+apiUrlInput.addEventListener("change", () => syncProviderSettings());
 webSearchToggle.addEventListener("click", () => setWebSearchEnabled(!isWebSearchEnabled()));
 thinkingEffortInput.addEventListener("input", syncThinkingEffortLabel);
 answerDetailInput.addEventListener("input", syncAnswerDetailLabel);
@@ -1657,7 +1693,7 @@ configForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   hideConnectError();
   const config = currentConfigFromForm();
-  if (!config.api_key && activeConfig && activeConfig.provider.toLocaleLowerCase() === config.provider.toLocaleLowerCase()) {
+  if (!config.api_key && sameCredentialTarget(activeConfig, config)) {
     config.api_key = activeConfig.api_key;
   }
   const keyRequired = !isLocalProvider(config.provider);
@@ -1681,6 +1717,7 @@ configForm.addEventListener("submit", async (event) => {
       return showConnectError("浏览器无法保存登录信息。请取消勾选“在本机记住登录”后继续。");
     }
     activeConfig = config;
+    credentialTargetChanged = false;
     apiKeyInput.value = "";
     apiKeyInput.type = "password";
     document.querySelector("#toggle-key").textContent = "显示";
