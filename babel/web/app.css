@@ -184,6 +184,7 @@ button { color: inherit; }
 .search-used { display: inline-flex; align-items: center; gap: 5px; color: #536783; font-size: 13px; }
 .search-used::before { width: 5px; height: 5px; border-radius: 50%; background: #8aabb9; content: ""; }
 .message-error { color: var(--danger); }
+.search-retry { justify-self: start; }
 .typing-indicator { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; color: #686b63; font-size: 13px; }
 .typing-indicator .progress-indicator { width: 13px; height: 13px; }
 
@@ -234,7 +235,7 @@ button { color: inherit; }
 .search-toggle[aria-checked="true"] .search-switch-thumb { transform: translateX(14px); }
 .search-toggle-state { color: #65685f; font-size: 13px; }
 .search-toggle[aria-checked="true"] .search-toggle-state { color: var(--accent-strong); }
-.search-requirement { width: fit-content; margin: 7px auto 0; color: #6d7068; font-size: 13px; line-height: 1.4; text-align: center; }
+.search-requirement { width: fit-content; margin: 7px auto 0; color: #6d7068; font-size: 13px; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
 .composer-actions { gap: 13px; }
 .effort-control { display: inline-flex; align-items: center; gap: 7px; color: #555850; font-size: 14px; white-space: nowrap; }
 .effort-control input { width: 105px; height: 20px; margin: 0; accent-color: #536783; cursor: pointer; }

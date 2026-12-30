@@ -58,6 +58,8 @@ Agent 支持 OpenAI Chat Completions 和 Anthropic Messages 两种兼容格式�
 
 联网搜索开关位于对话输入框旁。DeepSeek 现提供服务端联网工具，OpenAI Chat Completions 和 Anthropic Messages 兼容格式都可声明 `deepseek_web_search`、`deepseek_read_url`；不再使用独立搜索地址，也不需要客户端执行搜索工具。模型会自行判断是否搜索并返回来源。需选择支持 DeepSeek Web Tools 的模型（官方示例使用 `deepseek-flash`）；其他厂商不能使用此功能。[DeepSeek Web Tools 文档](https://api-docs.deepseek.com/guides/web_tools/)
 
+连接检查只验证普通对话。如果接口拒绝带联网工具的请求，或本次搜索和网页读取都失败了，Babel 会提示原因。模型已给出的回答会保留，并标注未获取到联网资料。点击“关闭搜索并重试”会关闭开关，重新发送本轮问题和附件内容，可能产生新的模型费用。Babel 不会自动重发。若已修改草稿，请检查内容后手动发送。
+
 ## 密钥与文件
 
 - 未勾选“在本机记住登录”时，API Key 只保留在当前页面的内存中，关闭或刷新页面后需要重新连接。

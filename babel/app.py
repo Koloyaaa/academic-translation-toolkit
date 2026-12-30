@@ -81,6 +81,10 @@ class RequestProblem(Exception):
     """An error that can be explained safely in the local interface."""
 
 
+class WebSearchProblem(RequestProblem):
+    """The user can explicitly retry this chat request without Web Tools."""
+
+
 class NoRedirectHandler(HTTPRedirectHandler):
     def redirect_request(self, request: Request, response: Any, code: int, message: str, headers: Any, new_url: str):
         return None
@@ -322,9 +326,10 @@ def post_model_json(
         with opener.open(request, timeout=240) as response:
             result = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
-        if web_search and exc.code == 400:
-            raise RequestProblem(
-                "DeepSeek 接口拒绝了内置联网工具请求。请确认接口格式正确，且所选模型支持 DeepSeek Web Tools（官方示例使用 deepseek-flash）。"
+        if web_search and exc.code in {400, 422}:
+            raise WebSearchProblem(
+                f"DeepSeek 拒绝了带联网工具的请求（HTTP {exc.code}）。请检查接口格式和模型名称，"
+                "并确认所选模型支持 Web Tools。"
             ) from exc
         messages_by_code = {
             400: f"模型接口拒绝了请求。请确认接口支持 {protocol} 格式，并检查模型名称。",
@@ -355,11 +360,11 @@ def post_model_json(
     if not isinstance(result, dict):
         raise RequestProblem("模型接口返回格式无法识别。")
     if result.get("type") == "error" or "error" in result or result.get("status") == "failed":
+        if web_search:
+            raise WebSearchProblem("DeepSeek 在生成联网回答时中断了请求。可以稍后再试，或关闭搜索获取普通回答。")
         error = result.get("error")
         detail = error.get("message", "") if isinstance(error, dict) else ""
         detail = str(detail).strip()[:240]
-        if web_search:
-            raise RequestProblem("DeepSeek 联网回答生成中断" + (f"：{detail}" if detail else "，请缩短问题后重试。"))
         raise RequestProblem("模型生成中断" + (f"：{detail}" if detail else "，请检查接口配置后重试。"))
     return result
 
@@ -622,6 +627,30 @@ def collect_web_sources(blocks: Any) -> list[dict[str, str]]:
     return sources[:12]
 
 
+def all_web_tools_failed(blocks: Any) -> bool:
+    """Distinguish explicit tool errors from unused tools and partial success."""
+    failures = []
+    if isinstance(blocks, list):  # Anthropic Messages
+        for block in blocks:
+            if not isinstance(block, dict) or block.get("type") not in {"web_search_tool_result", "web_fetch_tool_result"}:
+                continue
+            content = block.get("content")
+            items = content if isinstance(content, list) else [content]
+            failures.append(bool(items) and all(
+                isinstance(item, dict) and item.get("type") in {"web_search_tool_result_error", "web_fetch_tool_result_error"}
+                for item in items
+            ))
+    elif isinstance(blocks, dict):  # Chat Completions
+        steps = blocks.get("server_tool_calls")
+        for step in steps if isinstance(steps, list) else []:
+            if not isinstance(step, dict) or not isinstance(step.get("calls"), list):
+                continue
+            for call in step["calls"]:
+                if isinstance(call, dict) and call.get("type") in {"deepseek_web_search", "deepseek_read_url"}:
+                    failures.append(call.get("status") == "failed")
+    return bool(failures) and all(failures)
+
+
 def has_deepseek_web_tool_use(blocks: Any) -> bool:
     if isinstance(blocks, list):
         return any(has_deepseek_web_tool_use(item) for item in blocks)
@@ -744,6 +773,7 @@ def process_chat(data: Any, skill_root: Path | None = None) -> dict[str, Any]:
     system_prompt = chat_system_prompt(use_search, thinking_effort, learning_mode, detail_level, user_memory)
     sources: list[dict[str, str]] = []
     searched = False
+    search_failed = False
 
     if use_search and config["protocol"] == "anthropic":
         payload = {
@@ -768,7 +798,7 @@ def process_chat(data: Any, skill_root: Path | None = None) -> dict[str, Any]:
         )
         returned_blocks = result.get("content", [])
         if not isinstance(returned_blocks, list):
-            raise RequestProblem("DeepSeek 联网搜索返回格式无法识别。")
+            raise WebSearchProblem("无法识别 DeepSeek 的联网回答，请检查接口格式。")
         if result.get("stop_reason") == "max_tokens":
             raise RequestProblem("模型输出达到长度上限，本次联网回答不完整。请缩短问题后重试。")
         answer = "\n\n".join(
@@ -776,7 +806,8 @@ def process_chat(data: Any, skill_root: Path | None = None) -> dict[str, Any]:
             for block in returned_blocks
             if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str)
         )
-        searched = has_deepseek_web_tool_use(returned_blocks)
+        search_failed = all_web_tools_failed(returned_blocks)
+        searched = not search_failed and has_deepseek_web_tool_use(returned_blocks)
         sources = collect_web_sources(returned_blocks)
     elif use_search:
         payload = {
@@ -793,12 +824,15 @@ def process_chat(data: Any, skill_root: Path | None = None) -> dict[str, Any]:
         try:
             choice = result["choices"][0]
             message = choice["message"]
+            if not isinstance(message, dict):
+                raise TypeError
             answer = message.get("content") or ""
         except (KeyError, IndexError, TypeError) as exc:
-            raise RequestProblem("DeepSeek 联网搜索返回格式无法识别。") from exc
+            raise WebSearchProblem("无法识别 DeepSeek 的联网回答，请检查接口格式。") from exc
         if choice.get("finish_reason") in {"length", "max_tokens"}:
             raise RequestProblem("模型输出达到长度上限，本段没有完整生成。请缩短输入内容后重试。")
-        searched = has_deepseek_web_tool_use(message)
+        search_failed = all_web_tools_failed(message)
+        searched = not search_failed and has_deepseek_web_tool_use(message)
         sources = collect_web_sources(message)
         if isinstance(answer, list):
             answer = "".join(part.get("text", "") for part in answer if isinstance(part, dict) and isinstance(part.get("text"), str))
@@ -815,11 +849,14 @@ def process_chat(data: Any, skill_root: Path | None = None) -> dict[str, Any]:
             thinking_effort=thinking_effort,
         )
     if not isinstance(answer, str) or not answer.strip():
+        if search_failed:
+            raise WebSearchProblem("本次搜索或网页读取均未成功。请检查链接是否可访问，或稍后重试。")
         raise RequestProblem("模型没有返回可用内容，请重试或检查模型配置。")
     return {
         "content": answer.strip(),
         "sources": sources,
         "searched": searched,
+        "search_failed": search_failed,
         "conversation_message": conversation_message,
         "attachment_context": attachment_context,
     }
@@ -1839,6 +1876,8 @@ class AgentHandler(BaseHTTPRequestHandler):
             skill_root = find_skill_root()
             try:
                 response = process_chat(data, skill_root)
+            except WebSearchProblem as exc:
+                return self._json(400, {"error": str(exc), "code": "web_search_failed"})
             except RequestProblem as exc:
                 return self._json(400, {"error": str(exc)})
             except Exception:

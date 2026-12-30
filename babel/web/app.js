@@ -147,6 +147,7 @@ function loadConversations() {
         assistantText: turn.assistantText,
         sources: Array.isArray(turn.sources) ? turn.sources : [],
         searched: Boolean(turn.searched),
+        searchFailed: turn.searchFailed === true,
         createdAt: typeof turn.createdAt === "string" ? turn.createdAt : new Date().toISOString(),
       })),
     })).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
@@ -271,6 +272,7 @@ function sanitizeBackupConversation(conversation, folderIds) {
             .map((source) => ({ title: source.title, url: source.url }))
           : [],
         searched: Boolean(turn.searched),
+        searchFailed: turn.searchFailed === true,
         createdAt: typeof turn.createdAt === "string" ? turn.createdAt : new Date().toISOString(),
       };
     }),
@@ -698,7 +700,10 @@ function renderConversation(turns = conversationTurns) {
   welcomePanel.hidden = turns.length > 0;
   for (const turn of turns) {
     appendUserMessage(turn);
-    appendAssistantMessage({ turnId: turn.id, content: turn.assistantText, sources: turn.sources, searched: turn.searched }, false);
+    appendAssistantMessage({
+      turnId: turn.id, content: turn.assistantText, sources: turn.sources,
+      searched: turn.searched, searchFailed: turn.searchFailed,
+    }, false);
   }
   renderMessageOutline();
   if (turns.length) messageList.lastElementChild?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -1048,7 +1053,7 @@ function syncProviderSettings() {
   const local = isLocalProvider(provider);
   const capabilities = document.querySelector("#provider-capabilities");
   capabilities.textContent = !provider ? "选择服务商后查看连接和联网搜索说明。"
-    : deepseek ? "DeepSeek 支持联网搜索，所选模型也需支持 Web Tools。"
+    : deepseek ? "连接检查只验证普通对话。联网搜索需要支持 Web Tools 的模型，官方示例使用 deepseek-flash。"
     : local ? "请先启动本地服务，在接口设置中确认本机地址。联网搜索仅支持 DeepSeek。"
     : "当前服务商不支持 Babel 的联网搜索开关。";
   if (local) document.querySelector(".advanced-settings").open = true;
@@ -1185,7 +1190,7 @@ function setConnectionLabel(config, statusText = config ? "已连接" : "等待�
   webSearchToggle.disabled = !canUseWebSearch(config);
   const searchRequirement = document.querySelector("#search-requirement");
   searchRequirement.textContent = !config ? "连接模型后查看联网搜索支持情况。"
-    : canUseWebSearch(config) ? "所选 DeepSeek 模型需支持 Web Tools 才能使用联网搜索。"
+    : canUseWebSearch(config) ? `联网搜索需要 ${config.model} 支持 DeepSeek Web Tools。连接检查不验证这项能力。`
     : "当前服务商不支持联网搜索，请连接支持 Web Tools 的 DeepSeek 模型。";
   webSearchToggle.title = searchRequirement.textContent;
   if (!canUseWebSearch(config)) setWebSearchEnabled(false);
@@ -1316,13 +1321,36 @@ async function restoreRememberedConfig() {
   showActionFeedback("已恢复本机保存的模型设置。发送消息时会验证连接。", 5000);
 }
 
-function showChatError(message) {
+function addSearchRetry(row, prepareRetry) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "secondary-button search-retry";
+  button.textContent = "关闭搜索并重试";
+  button.title = "重新发送问题和附件，可能产生新的模型费用";
+  button.addEventListener("click", () => {
+    if (busy) return;
+    if (!activeConfig || !prepareRetry()) {
+      showActionFeedback("草稿或连接已变更，请确认输入内容后手动发送。", 5000);
+      return;
+    }
+    setWebSearchEnabled(false);
+    sendChatMessage();
+  });
+  row.append(button);
+}
+
+function showChatError(message, prepareRetry = null) {
   const row = document.createElement("article");
   row.className = "message-row assistant";
   const bubble = document.createElement("div");
   bubble.className = "message-bubble message-error";
+  bubble.setAttribute("role", "alert");
   bubble.textContent = message;
   row.append(bubble);
+  if (prepareRetry) {
+    welcomePanel.hidden = true;
+    addSearchRetry(row, prepareRetry);
+  }
   messageList.append(row);
   row.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
@@ -1361,7 +1389,21 @@ function appendAssistantMessage(response, scroll = true) {
   row.dataset.turnId = response.turnId || "";
   row.dataset.messageRole = "assistant";
   if (response.turnId) row.id = `message-assistant-${response.turnId}`;
-  if (response.searched) {
+  if (response.searchFailed) {
+    const notice = document.createElement("div");
+    notice.className = "message-bubble message-error";
+    notice.setAttribute("role", "status");
+    notice.textContent = "搜索或网页读取失败，本次回答没有获取到联网资料。";
+    row.append(notice);
+    const latest = conversationTurns.at(-1);
+    if (latest && latest.id === response.turnId) {
+      addSearchRetry(row, () => {
+        if (latest !== conversationTurns.at(-1) || chatInput.value.trim() || pendingChatFile || editingTurnId) return false;
+        beginEditingTurn(latest);
+        return true;
+      });
+    }
+  } else if (response.searched) {
     const meta = document.createElement("div");
     meta.className = "message-meta";
     const searched = document.createElement("span");
@@ -1513,6 +1555,9 @@ async function sendChatMessage() {
   }
 
   const visibleMessage = message || "请概括这份附件的主要内容。";
+  const requestConfig = activeConfig;
+  const useSearch = isWebSearchEnabled();
+  let searchRejected = false;
   const previousTurns = conversationTurns;
   const editedIndex = editingTurnId ? previousTurns.findIndex((turn) => turn.id === editingTurnId) : -1;
   const editedTurn = editedIndex >= 0 ? previousTurns[editedIndex] : null;
@@ -1549,7 +1594,7 @@ async function sendChatMessage() {
     const payload = {
       ...activeConfig,
       messages: requestHistory,
-      web_search: isWebSearchEnabled(),
+      web_search: useSearch,
       thinking_effort: selectedThinkingEffort(),
       detail_level: selectedAnswerDetail(),
       learning_mode: learningModeInput.value,
@@ -1570,7 +1615,10 @@ async function sendChatMessage() {
       signal: activeChatController.signal,
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || "请求失败，请稍后重试。");
+    if (!response.ok) {
+      searchRejected = useSearch && result.code === "web_search_failed";
+      throw new Error(result.error || "请求失败，请稍后重试。");
+    }
     if (connectionNeedsValidation) {
       connectionNeedsValidation = false;
       setConnectionLabel(activeConfig);
@@ -1584,6 +1632,7 @@ async function sendChatMessage() {
       assistantText: result.content,
       sources: Array.isArray(result.sources) ? result.sources : [],
       searched: Boolean(result.searched),
+      searchFailed: result.search_failed === true,
       createdAt: new Date().toISOString(),
     };
     conversationTurns = [...baseTurns, turn];
@@ -1597,11 +1646,20 @@ async function sendChatMessage() {
       showActionFeedback("已停止等待回复。服务商可能仍继续处理并计费。", 5000);
     } else {
       const messageText = error instanceof Error ? error.message : "生成失败，请重试。";
-      showChatError(connectionNeedsValidation
-        ? `${messageText} 本机保存的连接尚未通过验证，请在设置中重新检查。`
-        : messageText);
+      if (searchRejected) {
+        showChatError(messageText, () =>
+          activeConfig === requestConfig && conversationTurns === previousTurns &&
+          chatInput.value.trim() === message && pendingChatFile === attachment &&
+          editingTurnId === (editedTurn?.id || null) &&
+          (attachment || editingAttachmentContext === retainedAttachmentContext)
+        );
+      } else {
+        showChatError(connectionNeedsValidation
+          ? `${messageText} 本机保存的连接尚未通过验证，请在设置中重新检查。`
+          : messageText);
+      }
     }
-    chatInput.value = message;
+    if (!chatInput.value) chatInput.value = message;
     chatInput.dispatchEvent(new Event("input", { bubbles: true }));
   } finally {
     document.querySelector("#typing-indicator")?.remove();
