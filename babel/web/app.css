@@ -80,6 +80,8 @@ button { color: inherit; }
 .history-all-button { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-top: 5px; padding: 6px 7px; border: 0; border-radius: 5px; background: transparent; color: #62665d; text-align: left; font-size: 13px; cursor: pointer; }
 .history-all-button:hover { background: rgb(255 255 255 / 52%); }
 .history-all-button span { color: #85887f; font-size: 13px; }
+.history-warning { margin: 6px 0; color: var(--danger); font-size: 13px; line-height: 1.55; }
+.history-warning button { padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; }
 .history-storage-note { margin: 7px 5px 0; color: #777a72; font-size: 13px; line-height: 1.4; }
 .history-empty { margin: 6px 5px; color: #777a72; font-size: 13px; }
 .sidebar-bottom { display: grid; gap: 13px; margin-top: auto; }

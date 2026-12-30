@@ -75,9 +75,7 @@ const completeHandoutInput = document.querySelector("#complete-handout");
 const pptxFormatOption = document.querySelector("#pptx-format-option");
 const includeImagesOption = document.querySelector(".include-images-option");
 const rememberedConfigKey = "foreign-translator-remembered-login";
-const conversationsStorageKey = "foreign-translator-conversations-v1";
 const userMemoryStorageKey = "foreign-translator-learning-memory-v1";
-const foldersStorageKey = "foreign-translator-conversation-folders-v1";
 const sidebarCollapsedStorageKey = "foreign-translator-sidebar-collapsed-v1";
 const translationPreferencesStorageKey = "foreign-translator-preferences-v1";
 if (typeof actionMenu.showPopover !== "function") actionMenu.hidden = true;
@@ -88,8 +86,11 @@ let credentialTargetChanged = false;
 let pendingChatFile = null;
 let busy = false;
 let activeChatController = null;
-let folders = loadFolders();
-let conversations = loadConversations();
+const historyStore = new ChatHistoryStore();
+let historyConflict = false;
+let historyCaution = "";
+let folders = loadFolders(historyStore.snapshot?.folders);
+let conversations = loadConversations(historyStore.snapshot?.conversations, folders);
 let activeConversationId = null;
 let conversationTurns = [];
 let pendingChatFolderId = null;
@@ -112,9 +113,9 @@ function createId() {
   return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-function loadFolders() {
+function loadFolders(raw) {
   try {
-    const saved = JSON.parse(localStorage.getItem(foldersStorageKey) || "[]");
+    const saved = JSON.parse(raw || "[]");
     if (!Array.isArray(saved)) return [];
     return saved.filter((item) => item && typeof item.id === "string").map((item) => ({
       id: item.id,
@@ -127,15 +128,15 @@ function loadFolders() {
   }
 }
 
-function loadConversations() {
+function loadConversations(raw, availableFolders) {
   try {
-    const saved = JSON.parse(localStorage.getItem(conversationsStorageKey) || "[]");
+    const saved = JSON.parse(raw || "[]");
     if (!Array.isArray(saved)) return [];
     return saved.filter((item) => item && typeof item.id === "string" && Array.isArray(item.turns)).map((item) => ({
       id: item.id,
       title: typeof item.title === "string" ? item.title : "新对话",
       titleEdited: Boolean(item.titleEdited),
-      folderId: typeof item.folderId === "string" && folders.some((folder) => folder.id === item.folderId) ? item.folderId : null,
+      folderId: typeof item.folderId === "string" && availableFolders.some((folder) => folder.id === item.folderId) ? item.folderId : null,
       createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
       updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : new Date().toISOString(),
       turns: item.turns.filter((turn) => turn && typeof turn === "object" && typeof turn.userText === "string" && typeof turn.assistantText === "string").map((turn) => ({
@@ -186,18 +187,98 @@ function syncUserMemoryCount() {
   userMemoryCount.textContent = `${userMemoryText.value.length} / 3000`;
 }
 
-function saveConversations() {
-  const storageNote = document.querySelector("#history-storage-note");
-  const ordered = [...conversations].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
-  try {
-    localStorage.setItem(conversationsStorageKey, JSON.stringify(ordered));
-    conversations = ordered;
-    storageNote.textContent = "对话保存在本机浏览器";
-  } catch {
-    storageNote.textContent = "浏览器空间不足；请导出并清理旧对话";
-    showActionFeedback("本次更改暂未保存。请先导出对话，再清理旧记录。", 5000);
+function warnBeforeLosingHistory(event) {
+  event.preventDefault();
+  event.returnValue = true;
+}
+
+function showHistoryWarning(message) {
+  for (const warning of document.querySelectorAll("[data-history-warning]")) {
+    warning.textContent = message || historyCaution;
+    warning.parentElement.hidden = !warning.textContent;
+  }
+  document.querySelector("#history-storage-note").textContent = message || historyCaution || "对话保存在本机浏览器";
+  if (message) window.addEventListener("beforeunload", warnBeforeLosingHistory);
+  else window.removeEventListener("beforeunload", warnBeforeLosingHistory);
+}
+
+function pauseHistory() {
+  historyConflict = true;
+  closeContextMenu();
+  document.querySelector("#new-conversation-button").disabled = true;
+  document.querySelector("#new-folder-button").disabled = true;
+  for (const dialog of [renameConversationDialog, folderNameDialog]) {
+    dialog.querySelector('button[type="submit"]').disabled = true;
+  }
+  showHistoryWarning("其他标签页已更新记录，本页已暂停保存。请先导出备份、另存草稿，再刷新。");
+  updateSendState();
+}
+
+function syncHistory() {
+  const latest = historyStore.read();
+  if (historyConflict || !latest || historyStore.matches(latest)) return;
+  if (historyStore.pending || renameConversationDialog.open || folderNameDialog.open) {
+    pauseHistory();
+    return;
+  }
+
+  const nextFolders = loadFolders(latest.folders);
+  const nextConversations = loadConversations(latest.conversations, nextFolders);
+  const active = nextConversations.find((item) => item.id === activeConversationId);
+  const changed = activeConversationId && (!active || JSON.stringify(active.turns) !== JSON.stringify(conversationTurns));
+  if (changed && (busy || editingTurnId || pendingChatFile || chatInput.value)) {
+    pauseHistory();
+    return;
+  }
+
+  historyStore.accept(latest);
+  folders = nextFolders;
+  conversations = nextConversations;
+  if (changed) {
+    if (!active) activeConversationId = null;
+    conversationTurns = active ? active.turns : [];
+    renderConversation();
+    updateContextNote();
   }
   renderConversationLists();
+}
+
+historyStore.database.then((db) => {
+  if (!db) {
+    historyCaution = "浏览器无法协调同时保存。请只在一个标签页修改对话。";
+    if (!historyConflict && !historyStore.pending) showHistoryWarning("");
+  }
+});
+
+window.addEventListener("storage", (event) => {
+  if (event.storageArea === localStorage &&
+      (event.key === null || event.key === historyStore.conversationsKey || event.key === historyStore.foldersKey)) {
+    syncHistory();
+  }
+});
+window.addEventListener("pageshow", syncHistory);
+
+async function saveHistory(changes) {
+  renderConversationLists();
+  window.addEventListener("beforeunload", warnBeforeLosingHistory);
+  try {
+    if (historyConflict || !(await historyStore.save(changes))) {
+      pauseHistory();
+      return false;
+    }
+    if (!historyStore.pending && !historyConflict) showHistoryWarning("");
+    return true;
+  } catch {
+    showHistoryWarning("本页更改暂未保存。请导出备份并检查浏览器存储空间。");
+    return false;
+  }
+}
+
+function saveConversations(includeFolders = false) {
+  conversations.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  const changes = { conversations: JSON.stringify(conversations) };
+  if (includeFolders) changes.folders = JSON.stringify(folders);
+  return saveHistory(changes);
 }
 
 function exportConversations() {
@@ -218,14 +299,7 @@ function exportConversations() {
 }
 
 function saveFolders() {
-  try {
-    localStorage.setItem(foldersStorageKey, JSON.stringify(folders));
-    renderConversationLists();
-    return true;
-  } catch {
-    showActionFeedback("分类暂时无法保存，请检查浏览器存储空间。");
-    return false;
-  }
+  return saveHistory({ folders: JSON.stringify(folders) });
 }
 
 function sanitizeBackupFolder(folder) {
@@ -343,11 +417,6 @@ function mergeConversationBackup(backup) {
   };
 }
 
-function restoreStorageValue(key, value) {
-  if (value === null) localStorage.removeItem(key);
-  else localStorage.setItem(key, value);
-}
-
 async function importConversationBackup(file) {
   let backup;
   try {
@@ -355,6 +424,8 @@ async function importConversationBackup(file) {
   } catch {
     throw new Error("无法读取备份文件。请选择 Babel 导出的 JSON 文件。");
   }
+  if (historyConflict) return;
+  if (busy || historyStore.pending) throw new Error("本页还有未完成的操作，请稍后再导入。");
   const merged = mergeConversationBackup(backup);
   const conflictNote = merged.conversationConflicts || merged.folderConflicts
     ? `其中有 ${merged.conversationConflicts} 条对话、${merged.folderConflicts} 个分类与本机记录重叠，重叠内容将由备份覆盖。`
@@ -366,25 +437,19 @@ async function importConversationBackup(file) {
   ].filter(Boolean).join("\n");
   if (!window.confirm(confirmation)) return;
 
-  let previousConversations;
-  let previousFolders;
+  if (historyConflict) return;
+  let saved;
   try {
-    previousConversations = localStorage.getItem(conversationsStorageKey);
-    previousFolders = localStorage.getItem(foldersStorageKey);
+    saved = await historyStore.save({
+      folders: JSON.stringify(merged.folders),
+      conversations: JSON.stringify(merged.conversations),
+    }, { importing: true });
   } catch {
-    throw new Error("无法读取当前的本机记录，备份没有导入。");
+    throw new Error("本机存储不可用或空间不足，备份没有导入。请先导出或清理空间后重试。");
   }
-  try {
-    localStorage.setItem(foldersStorageKey, JSON.stringify(merged.folders));
-    localStorage.setItem(conversationsStorageKey, JSON.stringify(merged.conversations));
-  } catch {
-    try {
-      restoreStorageValue(foldersStorageKey, previousFolders);
-      restoreStorageValue(conversationsStorageKey, previousConversations);
-    } catch {
-      // Keep the import error visible even if the browser also blocks rollback.
-    }
-    throw new Error("浏览器空间不足，备份没有导入。请先导出或清理空间后重试。");
+  if (!saved) {
+    pauseHistory();
+    return;
   }
 
   folders = merged.folders;
@@ -615,27 +680,27 @@ function beginFolderName(id = null) {
   folderNameInput.focus();
 }
 
-function assignConversationToFolder(conversationId, folderId) {
+async function assignConversationToFolder(conversationId, folderId) {
   const conversation = conversations.find((item) => item.id === conversationId);
   if (!conversation || (folderId && !folders.some((folder) => folder.id === folderId))) return;
   conversation.folderId = folderId || null;
-  saveConversations();
+  if (!(await saveConversations())) return;
   showActionFeedback(folderId ? "对话已移入分类。" : "对话已移出分类。");
 }
 
-function deleteFolder(id) {
+async function deleteFolder(id) {
   const folder = folders.find((item) => item.id === id);
   if (!folder || busy || !window.confirm(`删除“${folder.name}”分类？其中的对话会保留在未分类列表。`)) return;
   conversations.forEach((conversation) => {
     if (conversation.folderId === id) conversation.folderId = null;
   });
   folders = folders.filter((item) => item.id !== id);
-  saveFolders();
-  saveConversations();
+  if (!(await saveConversations(true))) return;
   showActionFeedback("分类已删除，对话仍保留在未分类列表。");
 }
 
 function handleFolderAction(event) {
+  if (historyConflict) return;
   const button = event.target.closest("[data-folder-action]");
   if (!button) return;
   const { folderAction: action, folderId: id } = button.dataset;
@@ -653,7 +718,7 @@ function handleFolderAction(event) {
 }
 
 function handleConversationDrop(event) {
-  if (!draggedConversationId) return;
+  if (!draggedConversationId || historyConflict) return;
   event.preventDefault();
   document.querySelectorAll(".folder-heading.is-drop-target").forEach((item) => item.classList.remove("is-drop-target"));
   const heading = event.target.closest(".folder-heading[data-folder-id]");
@@ -790,8 +855,8 @@ function activateConversation(id) {
   renderConversationLists();
 }
 
-function startNewConversation(folderId = null) {
-  if (busy) return;
+async function startNewConversation(folderId = null) {
+  if (busy || historyConflict) return;
   cancelChatEdit(false);
   setPendingChatFile(null);
   const now = new Date().toISOString();
@@ -812,10 +877,10 @@ function startNewConversation(folderId = null) {
   chatInput.style.height = "auto";
   showView("chat");
   renderConversation();
-  saveConversations();
+  const saved = saveConversations();
   document.querySelector(".workspace").scrollTo({ top: document.querySelector(".workspace").scrollHeight, behavior: "smooth" });
-  showActionFeedback("已新建对话，可以开始提问。");
   chatInput.focus();
+  if (await saved) showActionFeedback("已新建对话，可以开始提问。");
 }
 
 function beginRenameConversation(id) {
@@ -841,7 +906,7 @@ function deleteConversation(id) {
 }
 
 function handleConversationAction(event) {
-  if (busy) return;
+  if (busy || historyConflict) return;
   const button = event.target.closest("[data-conversation-action]");
   if (!button) return;
   const { conversationAction: action, conversationId: id } = button.dataset;
@@ -858,6 +923,7 @@ function handleConversationAction(event) {
 }
 
 function handleContextMenuAction(event) {
+  if (historyConflict) return;
   const button = event.target.closest("[data-context-action]");
   if (!button) return;
   const { contextAction: action, conversationId, folderId } = button.dataset;
@@ -905,6 +971,7 @@ function handleMessageAction(event) {
   const turn = conversationTurns.find((item) => item.id === button.dataset.turnId);
   if (!turn) return;
   const action = button.dataset.messageAction;
+  if (historyConflict && action !== "copy") return;
   if (action === "copy") {
     const role = button.closest(".message-row")?.dataset.messageRole;
     copyMessageText(role === "assistant" ? turn.assistantText : turn.userText);
@@ -1469,7 +1536,7 @@ function addTypingIndicator() {
 
 function updateSendState() {
   sendButton.type = busy ? "button" : "submit";
-  sendButton.disabled = busy ? !activeChatController : (!chatInput.value.trim() && !pendingChatFile) || !activeConfig;
+  sendButton.disabled = busy ? !activeChatController : historyConflict || (!chatInput.value.trim() && !pendingChatFile) || !activeConfig;
   sendButton.classList.toggle("is-stopping", busy);
   sendButton.setAttribute("aria-label", busy ? "停止生成" : "发送消息");
   sendButton.title = busy ? "停止生成；服务商可能仍会继续处理并计费" : "发送消息";
@@ -1477,6 +1544,7 @@ function updateSendState() {
     ? '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>'
     : '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></svg>';
   attachFileButton.disabled = busy;
+  importConversationsButton.disabled = busy || historyConflict;
 }
 
 function setPendingChatFile(file) {
@@ -1549,6 +1617,8 @@ async function sendChatMessage() {
   const message = chatInput.value.trim();
   const attachment = pendingChatFile;
   if ((!message && !attachment) || busy) return;
+  syncHistory();
+  if (historyConflict) return;
   if (!activeConfig) {
     showAuthScreen(false);
     return;
@@ -1710,6 +1780,7 @@ document.querySelector("#all-conversations-button").addEventListener("click", ()
   conversationManager.showModal();
 });
 document.querySelector("#export-conversations-button").addEventListener("click", exportConversations);
+document.querySelector("#export-unsaved-history").addEventListener("click", exportConversations);
 importConversationsButton.addEventListener("click", () => importConversationsInput.click());
 importConversationsInput.addEventListener("change", async () => {
   const file = importConversationsInput.files?.[0];
@@ -1757,7 +1828,7 @@ document.querySelector("#cancel-rename-conversation").addEventListener("click", 
   renamingConversationId = null;
 });
 renameConversationDialog.addEventListener("close", () => { renamingConversationId = null; });
-folderNameForm.addEventListener("submit", (event) => {
+folderNameForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const isRenaming = Boolean(renamingFolderId);
   const name = folderNameInput.value.trim();
@@ -1776,7 +1847,7 @@ folderNameForm.addEventListener("submit", (event) => {
   } else {
     folders.unshift({ id: createId(), name: name.slice(0, 50), collapsed: false, createdAt: new Date().toISOString() });
   }
-  if (saveFolders()) {
+  if (await saveFolders()) {
     folderNameDialog.close();
     showActionFeedback(isRenaming ? "分类名称已更新。" : "分类已创建。");
   }

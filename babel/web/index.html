@@ -13,6 +13,7 @@
     <script src="./vendor/katex/contrib/auto-render.min.js" defer></script>
     <script src="./vendor/marked/marked.umd.js" defer></script>
     <script src="./vendor/dompurify/purify.min.js" defer></script>
+    <script src="./history.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
   <body>
@@ -117,6 +118,10 @@
                 <output id="answer-detail-value" for="answer-detail">详细</output>
               </label>
             </div>
+            <p class="history-warning" role="alert" hidden>
+              <span data-history-warning></span>
+              <button type="button" id="export-unsaved-history">导出本页备份</button>
+            </p>
             <div class="editing-indicator" id="editing-indicator" hidden>
               <span id="editing-indicator-label">正在修改这条消息</span>
               <button class="remove-edited-attachment" id="remove-edited-attachment" type="button" hidden>移除原附件</button>
@@ -265,12 +270,14 @@
           <div><h2 id="conversation-manager-title">全部对话</h2><p>对话和分类保存在当前浏览器。备份不含 API Key</p></div>
           <div class="manager-heading-actions"><button class="secondary-button" id="export-conversations-button" type="button">导出备份</button><button class="secondary-button" id="import-conversations-button" type="button">导入备份</button><input id="import-conversations-input" type="file" accept=".json,application/json" hidden><button class="dialog-close-button" id="close-conversation-manager" type="button" aria-label="关闭">×</button></div>
         </div>
+        <p class="history-warning" role="alert" hidden><span data-history-warning></span></p>
         <div class="manager-conversation-list" id="manager-conversation-list"></div>
       </dialog>
 
       <dialog class="rename-dialog" id="rename-conversation-dialog" aria-labelledby="rename-conversation-title">
         <form id="rename-conversation-form" method="dialog">
           <h2 id="rename-conversation-title">重命名对话</h2>
+          <p class="history-warning" role="alert" hidden><span data-history-warning></span></p>
           <label for="rename-conversation-input">对话名称</label>
           <input id="rename-conversation-input" type="text" maxlength="80" autocomplete="off" required>
           <div class="rename-actions">
@@ -283,6 +290,7 @@
       <dialog class="folder-name-dialog" id="folder-name-dialog" aria-labelledby="folder-name-title">
         <form id="folder-name-form">
           <h2 id="folder-name-title">新建分类</h2>
+          <p class="history-warning" role="alert" hidden><span data-history-warning></span></p>
           <label for="folder-name-input">分类名称</label>
           <input id="folder-name-input" type="text" maxlength="50" autocomplete="off" required>
           <p class="folder-name-error" id="folder-name-error" role="alert" hidden></p>

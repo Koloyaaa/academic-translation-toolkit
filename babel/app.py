@@ -1739,6 +1739,8 @@ class AgentHandler(BaseHTTPRequestHandler):
             return self._serve_file(WEB_ROOT / "index.html", "text/html; charset=utf-8")
         if request_path in {"/app.css", "/static/app.css"}:
             return self._serve_file(WEB_ROOT / "app.css", "text/css; charset=utf-8")
+        if request_path in {"/history.js", "/static/history.js"}:
+            return self._serve_file(WEB_ROOT / "history.js", "text/javascript; charset=utf-8")
         if request_path in {"/app.js", "/static/app.js"}:
             return self._serve_file(WEB_ROOT / "app.js", "text/javascript; charset=utf-8")
         if request_path in {"/brand-icon.svg", "/static/brand-icon.svg"}:
