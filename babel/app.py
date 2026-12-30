@@ -20,6 +20,7 @@ import threading
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -33,6 +34,7 @@ OUTPUT_ROOT = APP_ROOT / "output"
 MAX_FILE_BYTES = 25 * 1024 * 1024
 MAX_REQUEST_BYTES = 36 * 1024 * 1024
 MAX_TEXT_CHARS = 500_000
+MAX_CHAT_HISTORY_TURNS = 9
 MAX_CHAT_ATTACHMENT_CHARS = 20_000
 MAX_CHAT_MEMORY_CHARS = 3_000
 CHUNK_CHARS = 4_000
@@ -639,6 +641,31 @@ def has_deepseek_web_tool_use(blocks: Any) -> bool:
     return has_deepseek_web_tool_use(content) if isinstance(content, list) else False
 
 
+def chat_messages(history: list[Any], has_attachment: bool) -> list[dict[str, str]]:
+    def content(message: Any, role: str) -> str | None:
+        if not isinstance(message, dict) or message.get("role") != role:
+            return None
+        text = message.get("content")
+        return text[:24_000] if isinstance(text, str) else None
+
+    # Reserve the last slot for the current question, even for older clients
+    # that start a full window with an orphaned assistant response.
+    question = content(history[-1], "user") if history else ""
+    if question is None or (not question.strip() and not has_attachment):
+        raise RequestProblem("没有找到待发送的用户消息。")
+
+    messages = []
+    previous = history[-(2 * MAX_CHAT_HISTORY_TURNS + 1):-1]
+    for user, assistant in pairwise(previous):
+        prompt = content(user, "user")
+        reply = content(assistant, "assistant")
+        if prompt and prompt.strip() and reply and reply.strip():
+            messages.append({"role": "user", "content": prompt})
+            messages.append({"role": "assistant", "content": reply})
+    messages.append({"role": "user", "content": question})
+    return messages
+
+
 def process_chat(data: Any, skill_root: Path | None = None) -> dict[str, Any]:
     config = validate_model_config(data)
     if not isinstance(data, dict):
@@ -668,18 +695,7 @@ def process_chat(data: Any, skill_root: Path | None = None) -> dict[str, Any]:
     user_memory = user_memory.strip()
     if len(user_memory) > MAX_CHAT_MEMORY_CHARS:
         raise RequestProblem("学习记忆不能超过 3,000 字。")
-    request_messages: list[dict[str, str]] = []
-    for message in history[-20:]:
-        if not isinstance(message, dict) or message.get("role") not in {"user", "assistant"}:
-            continue
-        content = message.get("content")
-        if not isinstance(content, str) or not content.strip():
-            continue
-        request_messages.append({"role": message["role"], "content": content[:24000]})
-    if request_messages and request_messages[-1]["role"] != "user":
-        raise RequestProblem("没有找到待发送的用户消息。")
-    if not request_messages:
-        request_messages = [{"role": "user", "content": ""}]
+    request_messages = chat_messages(history, attachment is not None)
     conversation_message = request_messages[-1]["content"].strip()
     attachment_context = ""
 

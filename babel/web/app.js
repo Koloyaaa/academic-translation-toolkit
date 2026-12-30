@@ -7,6 +7,7 @@ const rememberInput = document.querySelector("#remember-user");
 const rememberStatus = document.querySelector("#remember-status");
 const clearSavedLoginButton = document.querySelector("#clear-saved-login");
 const contextNote = document.querySelector("#context-note");
+const maxHistoryTurns = 9;
 const cancelSettings = document.querySelector("#cancel-settings");
 const providerInput = document.querySelector("#provider");
 const customProviderField = document.querySelector("#custom-provider-field");
@@ -174,9 +175,10 @@ function updateMemoryState() {
 function updateContextNote(turns = conversationTurns) {
   const hasLongMessage = turns.some((turn) =>
     (turn.modelUserContent || turn.userText).length > 24000 || turn.assistantText.length > 24000);
-  contextNote.textContent = turns.length > 9 || hasLongMessage
-    ? "对话较长，较早消息或超长内容可能不会发送给模型。每次最多发送最近 20 条消息，单条最多 24,000 字符。"
-    : "每次最多发送最近 20 条消息，单条内容最多 24,000 字符。";
+  const limit = `每次发送当前提问和最近最多 ${maxHistoryTurns} 轮完整问答，单条最多 24,000 字符。`;
+  contextNote.textContent = turns.length > maxHistoryTurns || hasLongMessage
+    ? `对话较长，较早消息或超长内容可能不会发送给模型。${limit}`
+    : limit;
 }
 
 function syncUserMemoryCount() {
@@ -1534,10 +1536,14 @@ async function sendChatMessage() {
   addTypingIndicator();
   renderMessageOutline();
 
-  const requestHistory = baseTurns.flatMap((turn) => [
-    { role: "user", content: turn.modelUserContent || turn.userText },
-    { role: "assistant", content: turn.assistantText },
-  ]).slice(-19);
+  const requestHistory = baseTurns.slice(-maxHistoryTurns).flatMap((turn) => {
+    const question = turn.modelUserContent || turn.userText;
+    if (!question.trim() || !turn.assistantText.trim()) return [];
+    return [
+      { role: "user", content: question },
+      { role: "assistant", content: turn.assistantText },
+    ];
+  });
   requestHistory.push({ role: "user", content: modelMessage });
   try {
     const payload = {
